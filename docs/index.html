@@ -136,71 +136,29 @@
 
     /* Upper Magazine Illustration Stage */
     .hero-stage {
-      padding: 58px 0 38px;
+      padding: 54px 0 38px;
       position: relative;
     }
 
-    .hero-top-grid {
-      display: grid;
-      grid-template-columns: 152px 1fr 152px;
-      align-items: center;
-      gap: 20px;
-    }
-
-    /* Left vintage stamp */
-    .side-stamp {
-      background: var(--rose-light);
-      border: 2px solid var(--navy);
-      padding: 10px 8px;
-      text-align: center;
-      box-shadow: 4px 4px 0 rgba(29, 49, 86, 0.22);
-      transform: rotate(-2.5deg);
-    }
-
-    .side-stamp-script {
-      font-family: var(--script);
-      font-size: 0.92rem;
-      color: var(--navy);
-      margin-bottom: 6px;
-    }
-
-    .side-stamp-box {
-      background: var(--navy);
-      color: var(--paper-card);
-      border: 2px solid var(--gold);
-      padding: 8px 6px;
-      margin-bottom: 6px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
-    .side-stamp-box strong {
-      display: block;
-      font-size: 1.35rem;
-      color: var(--gold);
-      margin-bottom: 2px;
-    }
-
-    .side-stamp-foot {
-      font-size: 0.66rem;
-      font-weight: 700;
-      letter-spacing: 0.13em;
-      text-transform: uppercase;
-      color: var(--navy);
-    }
-
-    /* Right vintage starburst badge */
-    .starburst {
-      width: 146px;
-      height: 146px;
+    .hero-tv-wrap {
+      max-width: 820px;
       margin: 0 auto;
       position: relative;
+    }
+
+    /* Right vintage starburst badge perched cleanly off top-right of the TV */
+    .starburst {
+      width: 124px;
+      height: 124px;
+      position: absolute;
+      top: 10px;
+      right: -82px;
+      z-index: 6;
       display: grid;
       place-items: center;
       text-align: center;
-      transform: rotate(6deg);
+      transform: rotate(9deg);
+      pointer-events: none;
     }
 
     .starburst svg {
@@ -790,9 +748,8 @@
 
     .footer-links a:hover { color: var(--red-dark); text-decoration: underline; }
 
-    @media (max-width: 920px) {
-      .hero-top-grid { grid-template-columns: 1fr; }
-      .side-stamp, .starburst { display: none; }
+    @media (max-width: 960px) {
+      .starburst { display: none; }
       .features-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .install-grid { grid-template-columns: 1fr; }
     }
@@ -827,16 +784,7 @@
     <!-- Top Cream Paper Stage -->
     <section class="hero-stage">
       <div class="container">
-        <div class="hero-top-grid">
-          <div class="side-stamp">
-            <div class="side-stamp-script">Instant</div>
-            <div class="side-stamp-box">
-              <strong>0 ms</strong>
-              Tap + Hold<br />Super Key
-            </div>
-            <div class="side-stamp-foot">ZERO C DEPS</div>
-          </div>
-
+        <div class="hero-tv-wrap">
           <div class="tv-unit">
             <!-- Rabbit-ear V antennas -->
             <svg class="tv-antennas" viewBox="0 0 210 54" aria-hidden="true">
