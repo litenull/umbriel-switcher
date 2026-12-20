@@ -1,0 +1,40 @@
+# umbriel-switcher configuration (~/.config/umbriel-switcher/config.toml)
+
+# Hold duration (ms) before showing the HUD when holding the trigger modifier.
+# Quick chords (e.g. Cmd+C, Cmd+V, Cmd+Space, Cmd+Arrow, Cmd+Wheel) cancel the hold timer.
+hold_delay_ms = 200
+
+# Max gap (ms) between a clean solo CMD tap and a second CMD press to open instantly (0ms).
+# Set to 0 to disable tap-then-hold instant open.
+double_tap_window_ms = 280
+
+# When true, pressing any Arrow key (or Shift+Arrow) while the HUD is open and no
+# window has been selected yet dismisses the HUD and runs Umbriel's native arrow movement.
+arrow_passthrough_when_unselected = true
+
+# Trigger modifier key: "left_super", "right_super", "right_alt", or "both_super"
+trigger_key = "left_super"
+
+# Card ordering: "app" (alphabetical by app name), "workspace", or "mru"
+sort_mode = "app"
+
+# Maximum number of window preview cards per row (1..=6)
+max_columns = 4
+
+# Show workspace pill (e.g. W1, W2, W3) and active green dot on each card
+show_workspace_badge = true
+
+# Temporarily switch Umbriel into an empty submap while the HUD is open so
+# Mod+<letter> compositor binds (Mod+C, Mod+Q, Mod+S, etc.) never fire while
+# typing letters into the switcher.
+suppress_compositor_binds = true
+submap_name = "umbriel-switcher"
+
+# Optional custom display names by app_id (case-insensitive)
+[app_names]
+# "zen-beta" = "Zen"
+# "com.mitchellh.ghostty" = "Ghostty"
+
+# Optional custom single-character shortcut overrides by app_id
+[app_keys]
+# "com.mitchellh.ghostty" = "T"

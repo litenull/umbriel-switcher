@@ -1,0 +1,13 @@
+[Unit]
+Description=rcmd-style hold-CMD visual window switcher for Umbriel
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/umbriel-switcher
+Restart=on-failure
+RestartSec=2s
+Environment=PATH=%h/.local/bin:%h/.nix-profile/bin:/run/current-system/sw/bin
+
+[Install]
+WantedBy=umbriel-session.target
