@@ -75,13 +75,12 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 68px;
+      height: 74px;
     }
 
     .crest-brand {
       display: inline-flex;
       align-items: center;
-      gap: 12px;
     }
 
     .crest-badge {
@@ -89,32 +88,31 @@
       color: var(--gold);
       border: 2px solid var(--gold);
       outline: 2px solid var(--navy);
-      border-radius: 6px 6px 14px 14px;
-      padding: 4px 14px 5px;
+      border-radius: 6px 6px 16px 16px;
+      padding: 6px 18px 8px;
       font-family: var(--script);
-      font-size: 1.05rem;
+      font-size: 1.32rem;
       line-height: 1.1;
       transform: rotate(-2deg);
       box-shadow: 2px 3px 0 rgba(29, 49, 86, 0.28);
     }
 
-    .brand-sub {
-      font-weight: 700;
-      font-size: 0.84rem;
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      color: var(--navy);
-    }
-
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 22px;
-      font-size: 0.85rem;
+      gap: 24px;
+      font-size: 0.86rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.11em;
       color: var(--navy);
+    }
+
+    .nav-links a {
+      display: inline-flex;
+      align-items: center;
+      line-height: 1;
+      padding: 9px 0 7px;
     }
 
     .nav-links a:hover { color: var(--red); }
@@ -122,7 +120,7 @@
     .btn-nav {
       background: var(--red);
       color: var(--paper-card) !important;
-      padding: 8px 14px;
+      padding: 9px 15px 7px !important;
       border-radius: 4px;
       border: 2px solid var(--navy);
       box-shadow: 3px 3px 0 var(--navy);
@@ -769,7 +767,6 @@
     <div class="container nav-inner">
       <a href="#" class="crest-brand">
         <span class="crest-badge">umbriel-switcher</span>
-        <span class="brand-sub">Wayland</span>
       </a>
       <nav class="nav-links">
         <a href="#features">Features</a>
@@ -883,40 +880,24 @@
       <div class="container">
         <div class="section-head">
           <div class="section-kicker">Features</div>
-          <h2>Built for speed and muscle memory</h2>
-          <p>Lightweight native Wayland overlay designed to stay out of the way of your existing compositor shortcuts.</p>
+          <h2>Fast, visual, out of your way</h2>
         </div>
 
         <div class="features-grid">
           <div class="feature-card">
-            <div class="feature-num">S</div>
-            <h3>First-Letter Cycling</h3>
-            <p>Press the first letter of any app name to highlight it. Press the same letter again to cycle collisions (like Slack 1/2 → Spotify 2/2), skipping your active window first.</p>
-          </div>
-          <div class="feature-card">
             <div class="feature-num">⌘</div>
             <h3>Hold or Tap-Then-Hold</h3>
-            <p>A 200 ms hold keeps fast chords (<code>Cmd+C</code>, <code>Cmd+V</code>, <code>Cmd+Space</code>, <code>Cmd+Wheel</code>) untouched — or tap-then-hold Super for an instant 0 ms open.</p>
+            <p>Hold <code>Super</code> (200 ms) so quick chords and arrow keys stay untouched — or tap and hold for an instant 0 ms open.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-num">⇄</div>
-            <h3>Arrow Pass-Through</h3>
-            <p>Press any Arrow or Shift+Arrow while the HUD is open before choosing a window and it cancels immediately and runs Umbriel's native focus or move action.</p>
+            <div class="feature-num">S</div>
+            <h3>First-Letter Cycling</h3>
+            <p>Type the first letter of any app to jump straight to it, or press the same letter again to cycle matches across workspaces.</p>
           </div>
           <div class="feature-card">
             <div class="feature-num">▣</div>
-            <h3>Live Window Previews</h3>
-            <p>Captures window thumbnails across every workspace via Wayland <code>ext-image-copy-capture</code>, cached for instant pop-in and refreshed asynchronously.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-num">⛨</div>
-            <h3>Safe Bind Suppression</h3>
-            <p>Uses a temporary empty Umbriel submap and <code>zwp_keyboard_shortcuts_inhibit_manager_v1</code> while open so <code>Mod+Q</code> never fires accidentally — always reset on exit.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-num">★</div>
-            <h3>Pure Rust, Zero C Deps</h3>
-            <p>Built on pure-Rust <code>wayland-client</code>, <code>tiny-skia</code>, <code>cosmic-text</code>, and <code>resvg</code>. HiDPI sharp, XKB layout-aware, <code>keyd</code>-ready, and USB hotplug safe.</p>
+            <h3>Live Native Previews</h3>
+            <p>Real Wayland window thumbnails in a pure-Rust, ~18 MB HiDPI overlay with zero C dependencies.</p>
           </div>
         </div>
       </div>
