@@ -2,6 +2,8 @@
 
 An **rcmd-style hold-CMD visual window switcher** with live window previews for the [Umbriel](https://github.com/noctalia-dev/umbriel) Wayland compositor.
 
+**[Website & Interactive Demo →](https://litenull.github.io/umbriel-switcher/)**
+
 ![umbriel-switcher demo](./demo.gif)
 
 Hold your `Super` (`⌘`) key to summon a HiDPI overlay showing live previews of every open window across all workspaces, then tap the **first letter of an app's name** to jump straight to it — or press the same letter again to cycle through matching windows.

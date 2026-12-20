@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>umbriel-switcher — rcmd-style hold-CMD window switcher for Umbriel</title>
+  <meta name="description" content="An rcmd-style hold-CMD visual window switcher with live Wayland previews, first-letter jumping, collision cycling, and zero C dependencies for the Umbriel compositor." />
+  <meta name="theme-color" content="#0b0d14" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="umbriel-switcher — Hold ⌘. Type a letter. Jump anywhere." />
+  <meta property="og:description" content="An rcmd-style hold-CMD visual window switcher with live Wayland previews for the Umbriel compositor. Pure Rust, zero C dependencies." />
+  <meta property="og:url" content="https://litenull.github.io/umbriel-switcher/" />
+  <meta property="og:image" content="https://raw.githubusercontent.com/litenull/umbriel-switcher/main/demo.gif" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23161822'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%234c9aff' stroke-width='3'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%23ffffff'%3E%E2%8C%98%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --bg-elev: rgba(24, 26, 35, 0.82);
+      --bg-card: rgba(31, 34, 46, 0.78);
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.2);
+      --text: #f3f5fa;
+      --muted: #98a2b8;
+      --accent: #4c9aff;
+      --accent-soft: rgba(76, 154, 255, 0.18);
+      --accent-glow: rgba(76, 154, 255, 0.45);
+      --green: #4ade80;
+      --radius: 18px;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(60% 45% at 18% 8%, rgba(59, 130, 246, 0.17), transparent 65%),
+        radial-gradient(50% 40% at 85% 12%, rgba(168, 85, 247, 0.14), transparent 65%),
+        radial-gradient(45% 35% at 50% 90%, rgba(20, 184, 166, 0.1), transparent 70%);
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      width: min(1100px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    /* Top Nav */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: rgba(11, 13, 20, 0.72);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(76, 154, 255, 0.25), rgba(139, 92, 246, 0.25));
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      display: grid;
+      place-items: center;
+      font-size: 0.95rem;
+      color: #fff;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .nav-links a:hover { color: var(--text); }
+
+    .btn-nav {
+      padding: 7px 14px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: var(--text) !important;
+      font-weight: 500;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn-nav:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: var(--border-strong);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 76px 0 48px;
+      text-align: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(76, 154, 255, 0.12);
+      border: 1px solid rgba(76, 154, 255, 0.32);
+      color: #93c5fd;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 22px;
+    }
+
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px rgba(74, 222, 128, 0.8);
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 5.5vw, 4.1rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1.07;
+      margin-bottom: 20px;
+      background: linear-gradient(180deg, #ffffff 25%, #a5b4cf 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-sub {
+      max-width: 660px;
+      margin: 0 auto 32px;
+      font-size: 1.12rem;
+      color: var(--muted);
+    }
+
+    .hero-sub strong { color: #e2e8f0; font-weight: 600; }
+
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 46px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: transform 0.14s, background 0.14s, border-color 0.14s, box-shadow 0.14s;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #08101e;
+      box-shadow: 0 8px 28px rgba(76, 154, 255, 0.34);
+    }
+
+    .btn-primary:hover {
+      background: #66a9ff;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    /* Demo frame */
+    .demo-frame {
+      position: relative;
+      border-radius: 20px;
+      padding: 10px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65), 0 0 60px rgba(76, 154, 255, 0.12);
+    }
+
+    .demo-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      background: #10131e;
+    }
+
+    /* Sections */
+    section {
+      padding: 68px 0;
+    }
+
+    .section-head {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(1.65rem, 3.2vw, 2.3rem);
+      font-weight: 750;
+      letter-spacing: -0.03em;
+      margin-bottom: 10px;
+    }
+
+    .section-head p {
+      color: var(--muted);
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* Interactive Playground */
+    .playground {
+      background: rgba(21, 22, 29, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+    }
+
+    .pg-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .pg-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pg-status {
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .pg-status.active {
+      background: rgba(76, 154, 255, 0.22);
+      color: #93c5fd;
+    }
+
+    .pg-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .pg-card {
+      position: relative;
+      background: rgba(33, 35, 44, 0.92);
+      border: 1.5px solid rgba(255, 255, 255, 0.1);
+      border-radius: 13px;
+      padding: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, opacity 0.15s, transform 0.12s;
+      user-select: none;
+    }
+
+    .pg-card:hover {
+      border-color: rgba(255, 255, 255, 0.26);
+      transform: translateY(-1px);
+    }
+
+    .pg-card.dimmed { opacity: 0.34; }
+
+    .pg-card.matched {
+      border-color: rgba(96, 165, 250, 0.55);
+    }
+
+    .pg-card.selected {
+      background: rgba(46, 65, 98, 0.92);
+      border-color: #60a5fa;
+      box-shadow: 0 0 0 1px #60a5fa, 0 10px 26px rgba(76, 154, 255, 0.25);
+    }
+
+    .pg-thumb {
+      position: relative;
+      height: 110px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #11131a;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 5px;
+    }
+
+    .pg-bar {
+      height: 7px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .pg-key {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 7px;
+      background: rgba(16, 18, 24, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.8rem;
+      color: #f8fafc;
+    }
+
+    .pg-card.matched .pg-key,
+    .pg-card.selected .pg-key {
+      background: #4c9aff;
+      border-color: #bfdbfe;
+      color: #08101e;
+    }
+
+    .pg-ws {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(16, 18, 24, 0.85);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pg-active-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    .pg-meta {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 4px 2px;
+    }
+
+    .pg-app-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 0.8rem;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .pg-name {
+      font-weight: 600;
+      font-size: 0.88rem;
+      line-height: 1.25;
+    }
+
+    .pg-name span { color: #60a5fa; font-weight: 700; }
+
+    .pg-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pg-controls {
+      margin-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .pg-keys {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .kbd-btn {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .kbd-btn:hover {
+      background: rgba(76, 154, 255, 0.22);
+      border-color: rgba(96, 165, 250, 0.6);
+    }
+
+    /* Features Bento */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .feature-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+
+    .feature-card:hover {
+      border-color: rgba(96, 165, 250, 0.35);
+      transform: translateY(-2px);
+    }
+
+    .feature-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(76, 154, 255, 0.3);
+      color: #93c5fd;
+      font-weight: 700;
+      font-size: 1.05rem;
+      margin-bottom: 14px;
+    }
+
+    .feature-card h3 {
+      font-size: 1.02rem;
+      font-weight: 650;
+      margin-bottom: 8px;
+      letter-spacing: -0.01em;
+    }
+
+    .feature-card p {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    /* Install & Code blocks */
+    .install-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .code-panel {
+      background: rgba(17, 19, 27, 0.92);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    .copy-btn {
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+
+    pre {
+      padding: 16px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.83rem;
+      line-height: 1.65;
+      color: #dbeafe;
+    }
+
+    .c-muted { color: #7e8aa6; }
+
+    /* Controls Table */
+    .table-wrap {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 13px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    th {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    kbd {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #f8fafc;
+    }
+
+    /* Footer */
+    footer {
+      padding: 40px 0 56px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 20px;
+    }
+
+    .footer-links a:hover { color: var(--text); }
+
+    @media (max-width: 860px) {
+      .features-grid, .pg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .install-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 580px) {
+      .features-grid, .pg-grid { grid-template-columns: 1fr; }
+      .nav-links a:not(.btn-nav) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <span class="brand-icon">⌘</span>
+        <span>umbriel-switcher</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#try">Interactive Demo</a>
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="#controls">Controls</a>
+        <a class="btn-nav" href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="pill">
+          <span class="pill-dot"></span>
+          Native Rust · Wayland Layer-Shell · Zero C Dependencies
+        </div>
+        <h1>Hold ⌘. Type a letter.<br />Jump to any window.</h1>
+        <p class="hero-sub">
+          An <strong>rcmd-style visual window switcher</strong> with live Wayland previews for the
+          <a href="https://github.com/noctalia-dev/umbriel" target="_blank" rel="noopener" style="color:#93c5fd;text-decoration:underline;text-underline-offset:3px;">Umbriel</a>
+          compositor. Instant first-letter jumping, repeat-key collision cycling, and smart chord coexistence.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#install">Install Now</a>
+          <a class="btn btn-secondary" href="#try">Try Interactive Simulator</a>
+          <a class="btn btn-secondary" href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">View on GitHub</a>
+        </div>
+
+        <div class="demo-frame">
+          <img
+            src="demo.gif"
+            onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/litenull/umbriel-switcher/main/demo.gif';"
+            alt="umbriel-switcher animated demo showing hold-CMD live previews and cycling Slack and Spotify with the S key"
+          />
+        </div>
+      </div>
+    </section>
+
+    <section id="try">
+      <div class="container">
+        <div class="section-head">
+          <h2>Try the first-letter workflow right here</h2>
+          <p>Press <kbd>B</kbd>, <kbd>C</kbd>, <kbd>F</kbd>, <kbd>S</kbd> (twice to cycle!), or <kbd>T</kbd> on your keyboard — or click the keys below.</p>
+        </div>
+
+        <div class="playground" id="playground">
+          <div class="pg-header">
+            <div class="pg-title">⌘ &nbsp;Window Switcher</div>
+            <div class="pg-status" id="pg-status">6 windows</div>
+          </div>
+          <div class="pg-grid" id="pg-grid"></div>
+          <div class="pg-controls">
+            <div class="pg-keys">
+              <button class="kbd-btn" data-key="B">B</button>
+              <button class="kbd-btn" data-key="C">C</button>
+              <button class="kbd-btn" data-key="F">F</button>
+              <button class="kbd-btn" data-key="S">S (cycle 1/2 → 2/2)</button>
+              <button class="kbd-btn" data-key="T">T</button>
+              <button class="kbd-btn" data-key="ENTER">Release ⌘ (Switch)</button>
+              <button class="kbd-btn" data-key="ESC">Esc</button>
+            </div>
+            <span id="pg-hint">Active window: Terminal (W1)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <h2>Built for muscle memory</h2>
+          <p>Zero bloat, sub-millisecond input handling, and thoughtful ergonomics so it never fights your existing window manager binds.</p>
+        </div>
+
+        <div class="features-grid">
+          <div class="feature-card">
+            <div class="feature-badge">S</div>
+            <h3>First-Letter Jumping &amp; Cycling</h3>
+            <p>Press the first letter of any app name to highlight it. Press the same letter again to cycle through collisions (e.g. Slack 1/2 → Spotify 2/2) while skipping the already-active window first.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-badge">⌘</div>
+            <h3>Hold or Tap-Then-Hold</h3>
+            <p>Hold Left Super (200 ms) so quick chords like Cmd+C, Cmd+V, Cmd+Space, and Cmd+Wheel stay untouched — or tap-then-hold Super for an instant 0 ms bounce.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-badge">⇄</div>
+            <h3>Smart Arrow Pass-Through</h3>
+            <p>Press any Arrow or Shift+Arrow while the HUD is open before selecting a card and it immediately cancels, resets the submap, and runs Umbriel's native window focus or move action.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-badge">▣</div>
+            <h3>Live Cross-Workspace Previews</h3>
+            <p>Captures live window thumbnails across every workspace via Wayland <code>ext-image-copy-capture</code> and <code>ext-foreign-toplevel-list</code>, cached for instant pop-in and refreshed live.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-badge">⛨</div>
+            <h3>Safe Shortcut Suppression</h3>
+            <p>Enters a temporary empty Umbriel submap + <code>zwp_keyboard_shortcuts_inhibit_manager_v1</code> while open so Mod+Q or Mod+C never fire accidentally, always cleaned up on exit or panic.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-badge">🦀</div>
+            <h3>Pure Rust, Zero C Deps</h3>
+            <p>Built on pure-Rust <code>wayland-client</code>, <code>tiny-skia</code>, <code>cosmic-text</code>, and <code>resvg</code>. ~18 MB RAM, HiDPI Retina rendering, XKB layout support, <code>keyd</code> support, and USB hotplug.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="container">
+        <div class="section-head">
+          <h2>Install in seconds</h2>
+          <p>Works on NixOS, Arch, Fedora, Debian, or any Linux distro running Umbriel 1.0+. Add your user to the <code>input</code> group first.</p>
+        </div>
+
+        <div class="install-grid">
+          <div class="code-panel">
+            <div class="code-head">
+              <span>Cargo (from source)</span>
+              <button class="copy-btn" data-copy="git clone https://github.com/litenull/umbriel-switcher.git&#10;cd umbriel-switcher&#10;cargo build --release&#10;install -Dm755 target/release/umbriel-switcher ~/.local/bin/umbriel-switcher">Copy</button>
+            </div>
+            <pre><span class="c-muted"># No C system libraries required</span>
+git clone https://github.com/litenull/umbriel-switcher.git
+cd umbriel-switcher
+cargo build --release
+install -Dm755 target/release/umbriel-switcher ~/.local/bin/umbriel-switcher</pre>
+          </div>
+
+          <div class="code-panel">
+            <div class="code-head">
+              <span>Nix Flake</span>
+              <button class="copy-btn" data-copy="nix run github:litenull/umbriel-switcher">Copy</button>
+            </div>
+            <pre><span class="c-muted"># Run directly or add as a flake input</span>
+nix run github:litenull/umbriel-switcher
+
+<span class="c-muted"># Or build locally</span>
+nix build github:litenull/umbriel-switcher</pre>
+          </div>
+
+          <div class="code-panel">
+            <div class="code-head">
+              <span>Systemd User Autostart</span>
+              <button class="copy-btn" data-copy="install -Dm644 systemd/umbriel-switcher.service ~/.config/systemd/user/umbriel-switcher.service&#10;systemctl --user daemon-reload&#10;systemctl --user enable --now umbriel-switcher.service">Copy</button>
+            </div>
+            <pre>install -Dm644 systemd/umbriel-switcher.service \
+  ~/.config/systemd/user/umbriel-switcher.service
+systemctl --user daemon-reload
+systemctl --user enable --now umbriel-switcher.service</pre>
+          </div>
+
+          <div class="code-panel">
+            <div class="code-head">
+              <span>Umbriel Backdrop Blur (~/.config/umbriel/config.toml)</span>
+              <button class="copy-btn" data-copy="[[layer_rule]]&#10;match.namespace = &quot;^umbriel-switcher$&quot;&#10;blur = true&#10;blur_ignore_alpha = 0.5&#10;dim_behind = 0.25">Copy</button>
+            </div>
+            <pre>[[layer_rule]]
+match.namespace = "^umbriel-switcher$"
+blur = true
+blur_ignore_alpha = 0.5
+dim_behind = 0.25</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="controls">
+      <div class="container">
+        <div class="section-head">
+          <h2>Controls at a glance</h2>
+          <p>Configurable in <code>~/.config/umbriel-switcher/config.toml</code> — including Right Super / Right Alt classic rcmd mode.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Input</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Hold <kbd>Super_L</kbd> (200 ms)</td>
+                <td>Open switcher HUD (fast chords like Cmd+C/V/Space cancel hold)</td>
+              </tr>
+              <tr>
+                <td>Tap, then hold <kbd>Super_L</kbd></td>
+                <td>Open switcher HUD instantly (0 ms)</td>
+              </tr>
+              <tr>
+                <td><kbd>A</kbd>–<kbd>Z</kbd> / <kbd>0</kbd>–<kbd>9</kbd></td>
+                <td>Jump to matching app; press again to cycle multiple matches</td>
+              </tr>
+              <tr>
+                <td>Release <kbd>Super_L</kbd></td>
+                <td>Focus selected window (or close cleanly if nothing selected)</td>
+              </tr>
+              <tr>
+                <td><kbd>Enter</kbd> / Click card</td>
+                <td>Switch immediately and dismiss HUD</td>
+              </tr>
+              <tr>
+                <td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td>
+                <td>Pass through to Umbriel if nothing selected yet; move grid selection once active</td>
+              </tr>
+              <tr>
+                <td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td>
+                <td>Step forward / backward across all windows</td>
+              </tr>
+              <tr>
+                <td><kbd>Esc</kbd> / <kbd>Backspace</kbd></td>
+                <td>Cancel HUD / clear current letter selection</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>umbriel-switcher · MIT License</span>
+      <div class="footer-links">
+        <a href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">Repository</a>
+        <a href="https://github.com/litenull/umbriel-switcher/blob/main/config.example.toml" target="_blank" rel="noopener">Example Config</a>
+        <a href="https://github.com/noctalia-dev/umbriel" target="_blank" rel="noopener">Umbriel Compositor</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const apps = [
+      { id: "browser",  name: "Browser",  sub: "Umbriel Docs — Layer Rules", key: "B", ws: "W1", color: "#3b82f6", bars: [72, 92, 60] },
+      { id: "code",     name: "Code",     sub: "switcher.rs — umbriel-switcher", key: "C", ws: "W1", color: "#0ea5e9", bars: [86, 68, 78] },
+      { id: "files",    name: "Files",    sub: "~/projects", key: "F", ws: "W3", color: "#f59e0b", bars: [55, 88, 70] },
+      { id: "slack",    name: "Slack",    sub: "#engineering — Acme Corp", key: "S", ws: "W2", color: "#ec4899", bars: [90, 76, 82] },
+      { id: "spotify",  name: "Spotify",  sub: "Deep Focus Synthwave", key: "S", ws: "W2", color: "#22c55e", bars: [64, 94, 52] },
+      { id: "terminal", name: "Terminal", sub: "ghostty — ~/projects/umbriel-switcher", key: "T", ws: "W1", color: "#8b5cf6", bars: [80, 62, 90] },
+    ];
+
+    let activeIdx = 5;
+    let selectedIdx = null;
+    let activeLetter = null;
+
+    const gridEl = document.getElementById("pg-grid");
+    const statusEl = document.getElementById("pg-status");
+    const hintEl = document.getElementById("pg-hint");
+
+    function renderPlayground() {
+      gridEl.innerHTML = "";
+      apps.forEach((app, idx) => {
+        const matches = apps.map((a, i) => a.key === app.key ? i : -1).filter(i => i >= 0);
+        const pos = matches.indexOf(idx) + 1;
+        const isSelected = selectedIdx === idx;
+        const isMatched = activeLetter === app.key;
+        const dimmed = activeLetter && !isMatched && !isSelected;
+
+        const badge = (matches.length > 1 && (isMatched || isSelected))
+          ? `${app.key} · ${pos}/${matches.length}`
+          : app.key;
+
+        const card = document.createElement("div");
+        card.className = "pg-card"
+          + (isSelected ? " selected" : "")
+          + (isMatched ? " matched" : "")
+          + (dimmed ? " dimmed" : "");
+        card.innerHTML = `
+          <div class="pg-thumb" style="background: linear-gradient(155deg, ${app.color}24, #0f1118 65%);">
+            <div class="pg-key">${badge}</div>
+            <div class="pg-ws">${idx === activeIdx ? '<span class="pg-active-dot"></span>' : ''}${app.ws}</div>
+            ${app.bars.map(w => `<div class="pg-bar" style="width:${w}%"></div>`).join("")}
+          </div>
+          <div class="pg-meta">
+            <div class="pg-app-icon" style="background:${app.color}">${app.key}</div>
+            <div style="min-width:0">
+              <div class="pg-name"><span>${app.name[0]}</span>${app.name.slice(1)}</div>
+              <div class="pg-sub">${app.sub}</div>
+            </div>
+          </div>
+        `;
+        card.addEventListener("click", () => {
+          activeIdx = idx;
+          selectedIdx = null;
+          activeLetter = null;
+          hintEl.textContent = `Switched to ${app.name} (${app.ws})`;
+          renderPlayground();
+        });
+        gridEl.appendChild(card);
+      });
+
+      if (activeLetter) {
+        const matches = apps.map((a, i) => a.key === activeLetter ? i : -1).filter(i => i >= 0);
+        const pos = matches.indexOf(selectedIdx) + 1;
+        statusEl.textContent = matches.length > 1
+          ? `Key ${activeLetter} · ${pos} / ${matches.length}`
+          : `Key ${activeLetter}`;
+        statusEl.classList.add("active");
+      } else {
+        statusEl.textContent = `${apps.length} windows`;
+        statusEl.classList.remove("active");
+      }
+    }
+
+    function pressKey(raw) {
+      const k = raw.toUpperCase();
+      if (k === "ESC" || k === "ESCAPE") {
+        selectedIdx = null;
+        activeLetter = null;
+        hintEl.textContent = `Cancelled · Active window: ${apps[activeIdx].name} (${apps[activeIdx].ws})`;
+        renderPlayground();
+        return;
+      }
+      if (k === "ENTER") {
+        if (selectedIdx !== null) {
+          activeIdx = selectedIdx;
+          hintEl.textContent = `Switched to ${apps[activeIdx].name} (${apps[activeIdx].ws})`;
+        }
+        selectedIdx = null;
+        activeLetter = null;
+        renderPlayground();
+        return;
+      }
+      const matches = apps.map((a, i) => a.key === k ? i : -1).filter(i => i >= 0);
+      if (!matches.length) return;
+
+      if (activeLetter === k && selectedIdx !== null) {
+        const cur = matches.indexOf(selectedIdx);
+        selectedIdx = matches[(cur + 1) % matches.length];
+      } else {
+        selectedIdx = matches.length > 1
+          ? (matches.find(i => i !== activeIdx) ?? matches[0])
+          : matches[0];
+      }
+      activeLetter = k;
+      hintEl.textContent = `Selected: ${apps[selectedIdx].name} (${apps[selectedIdx].ws}) — press ${k} again to cycle or Release ⌘ to switch`;
+      renderPlayground();
+    }
+
+    document.querySelectorAll(".kbd-btn").forEach(btn => {
+      btn.addEventListener("click", () => pressKey(btn.dataset.key));
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "Escape" || e.key === "Enter" || /^[a-z0-9]$/i.test(e.key)) {
+        pressKey(e.key);
+      }
+    });
+
+    document.querySelectorAll(".copy-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.copy);
+          const prev = btn.textContent;
+          btn.textContent = "Copied!";
+          setTimeout(() => { btn.textContent = prev; }, 1400);
+        } catch (_) {}
+      });
+    });
+
+    renderPlayground();
+  </script>
+</body>
+</html>
