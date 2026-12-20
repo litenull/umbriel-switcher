@@ -136,13 +136,13 @@
 
     /* Upper Magazine Illustration Stage */
     .hero-stage {
-      padding: 42px 0 38px;
+      padding: 58px 0 38px;
       position: relative;
     }
 
     .hero-top-grid {
       display: grid;
-      grid-template-columns: 162px 1fr 162px;
+      grid-template-columns: 152px 1fr 152px;
       align-items: center;
       gap: 20px;
     }
@@ -232,41 +232,239 @@
       letter-spacing: -0.02em;
     }
 
-    /* Center Vintage Lithograph Demo Frame */
-    .demo-frame-wrap {
+    /* Center 1950s Console CRT Television Set */
+    .tv-unit {
       position: relative;
-      background: var(--paper-card);
-      border: 3px solid var(--navy);
-      border-radius: 16px;
-      padding: 12px;
-      box-shadow: 7px 7px 0 var(--navy);
+      padding-top: 36px;
     }
 
-    .demo-frame-ribbon {
+    .tv-antennas {
       position: absolute;
-      top: -18px;
+      top: -6px;
       left: 50%;
-      transform: translateX(-50%) rotate(-1.5deg);
-      background: var(--navy);
-      color: var(--gold);
-      border: 2px solid var(--gold);
-      outline: 2px solid var(--navy);
-      border-radius: 4px 4px 12px 12px;
-      padding: 3px 18px 4px;
-      font-family: var(--script);
-      font-size: 1.02rem;
-      white-space: nowrap;
-      z-index: 3;
+      transform: translateX(-50%);
+      width: 210px;
+      height: 54px;
+      pointer-events: none;
+      z-index: 1;
     }
 
-    .demo-frame-wrap img {
+    .tv-cabinet {
+      position: relative;
+      z-index: 2;
+      background: linear-gradient(155deg, #9b5a34 0%, #7c4223 48%, #5c2e16 100%);
+      border: 3px solid var(--navy);
+      border-radius: 26px;
+      padding: 16px 16px 18px;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 224, 185, 0.32),
+        inset 0 -4px 0 rgba(36, 16, 6, 0.45),
+        8px 9px 0 var(--navy);
+      display: grid;
+      grid-template-columns: 1fr 92px;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    /* Cream-enamel CRT bezel housing */
+    .tv-bezel {
+      background: linear-gradient(160deg, #f8f2e2 0%, #e5dac1 100%);
+      border: 2.5px solid var(--navy);
+      border-radius: 20px;
+      padding: 11px;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.75),
+        inset 0 -2px 5px rgba(29, 49, 86, 0.22);
+    }
+
+    /* Curved CRT glass viewport with scanlines, vignette & specular glare overlay */
+    .tv-screen {
+      position: relative;
+      border-radius: 18px / 14px;
+      overflow: hidden;
+      background: #0d1018;
+      border: 2.5px solid #161c2c;
+      box-shadow:
+        inset 0 0 0 2px rgba(0, 0, 0, 0.65),
+        0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+
+    .tv-screen img {
       display: block;
       width: 100%;
       height: auto;
-      border-radius: 8px;
-      border: 2px solid rgba(29, 49, 86, 0.25);
-      background: #141722;
+      filter: contrast(1.03) saturate(1.04);
     }
+
+    /* CRT Overlay: subtle scanlines + curved edge vignette + glass reflection */
+    .tv-crt-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      background:
+        /* Curved diagonal glass specular reflection */
+        linear-gradient(
+          126deg,
+          rgba(255, 255, 255, 0.16) 0%,
+          rgba(255, 255, 255, 0.05) 18%,
+          rgba(255, 255, 255, 0) 34%
+        ),
+        /* Soft corner CRT vignette */
+        radial-gradient(
+          ellipse at 50% 50%,
+          rgba(0, 0, 0, 0) 64%,
+          rgba(6, 10, 18, 0.34) 100%
+        ),
+        /* Fine horizontal CRT scanlines */
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 0, 0, 0.13) 0px,
+          rgba(0, 0, 0, 0.13) 1px,
+          rgba(255, 255, 255, 0.015) 1px,
+          rgba(255, 255, 255, 0.015) 3px
+        );
+      box-shadow:
+        inset 0 0 18px rgba(0, 0, 0, 0.55),
+        inset 0 1px 1px rgba(255, 255, 255, 0.28);
+    }
+
+    .tv-screen.crt-off .tv-crt-overlay {
+      background: linear-gradient(
+        126deg,
+        rgba(255, 255, 255, 0.08) 0%,
+        rgba(255, 255, 255, 0) 26%
+      );
+      box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Classic right-side control panel: dials, speaker louvers, jewel light */
+    .tv-panel {
+      background: linear-gradient(180deg, #efe6d1 0%, #dcd0b4 100%);
+      border: 2.5px solid var(--navy);
+      border-radius: 14px;
+      padding: 12px 8px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .tv-badge {
+      background: var(--navy);
+      color: var(--gold);
+      border: 1.5px solid var(--gold);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-family: var(--script);
+      font-size: 0.68rem;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .tv-dials {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .tv-dial-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .tv-dial {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fffdf6 0%, #dfd2b5 60%, #bfa980 100%);
+      border: 2.5px solid var(--navy);
+      box-shadow: 2px 3px 0 rgba(29, 49, 86, 0.32), inset 0 0 0 3px rgba(240, 200, 80, 0.45);
+      position: relative;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .tv-dial::after {
+      content: "";
+      position: absolute;
+      top: 5px;
+      left: 50%;
+      width: 5px;
+      height: 16px;
+      transform: translateX(-50%);
+      background: var(--navy);
+      border-radius: 3px;
+    }
+
+    .tv-dial-label {
+      font-size: 0.56rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--navy);
+    }
+
+    .tv-speaker {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 4px 4px;
+    }
+
+    .tv-slot {
+      height: 4px;
+      border-radius: 99px;
+      background: var(--navy);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    .tv-led-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.56rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--navy);
+      text-transform: uppercase;
+    }
+
+    .tv-led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ff9b8a, #d93829 65%, #7e1910);
+      border: 1.5px solid var(--navy);
+      box-shadow: 0 0 6px rgba(217, 56, 41, 0.7);
+    }
+
+    /* Mid-century tapered wooden TV legs */
+    .tv-legs {
+      display: flex;
+      justify-content: space-between;
+      padding: 0 44px;
+      height: 16px;
+    }
+
+    .tv-leg {
+      width: 24px;
+      height: 16px;
+      background: #5c2e16;
+      border: 2.5px solid var(--navy);
+      border-top: none;
+      border-radius: 0 0 6px 6px;
+      box-shadow: 3px 3px 0 rgba(29, 49, 86, 0.24);
+    }
+
+    .tv-leg.left { transform: skewX(-14deg); }
+    .tv-leg.right { transform: skewX(14deg); }
 
     /* SIGNATURE 1950s LIME / CHARTREUSE EDITORIAL BAND */
     .lime-band {
@@ -602,6 +800,10 @@
     @media (max-width: 600px) {
       .features-grid { grid-template-columns: 1fr; }
       .nav-links a:not(.btn-nav) { display: none; }
+      .tv-cabinet { grid-template-columns: 1fr; }
+      .tv-panel { flex-direction: row; padding: 8px 12px; }
+      .tv-dials { flex-direction: row; }
+      .tv-speaker { display: none; }
     }
   </style>
 </head>
@@ -635,13 +837,62 @@
             <div class="side-stamp-foot">ZERO C DEPS</div>
           </div>
 
-          <div class="demo-frame-wrap">
-            <div class="demo-frame-ribbon">Live Preview</div>
-            <img
-              src="demo.gif"
-              onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/litenull/umbriel-switcher/main/demo.gif';"
-              alt="umbriel-switcher animated demo showing hold-CMD live previews and cycling Slack and Spotify with the S key"
-            />
+          <div class="tv-unit">
+            <!-- Rabbit-ear V antennas -->
+            <svg class="tv-antennas" viewBox="0 0 210 54" aria-hidden="true">
+              <line x1="105" y1="48" x2="34" y2="8" stroke="#1d3156" stroke-width="3.5" stroke-linecap="round" />
+              <line x1="105" y1="48" x2="176" y2="8" stroke="#1d3156" stroke-width="3.5" stroke-linecap="round" />
+              <circle cx="34" cy="8" r="5" fill="#f0c850" stroke="#1d3156" stroke-width="2.2" />
+              <circle cx="176" cy="8" r="5" fill="#f0c850" stroke="#1d3156" stroke-width="2.2" />
+              <path d="M84 52 C84 40, 126 40, 126 52 Z" fill="#1d3156" />
+              <rect x="94" y="45" width="22" height="5" rx="2.5" fill="#f0c850" />
+            </svg>
+
+            <div class="tv-cabinet">
+              <div class="tv-bezel">
+                <div class="tv-screen" id="tv-screen">
+                  <img
+                    src="demo.gif"
+                    onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/litenull/umbriel-switcher/main/demo.gif';"
+                    alt="umbriel-switcher animated demo showing hold-CMD live previews and cycling Slack and Spotify with the S key"
+                  />
+                  <div class="tv-crt-overlay" aria-hidden="true"></div>
+                </div>
+              </div>
+
+              <div class="tv-panel">
+                <div class="tv-badge">Umbriel</div>
+
+                <div class="tv-dials">
+                  <div class="tv-dial-wrap">
+                    <button class="tv-dial" id="dial-crt" title="Toggle CRT scanlines" aria-label="Toggle CRT scanlines" style="transform: rotate(-28deg);"></button>
+                    <span class="tv-dial-label">CRT</span>
+                  </div>
+                  <div class="tv-dial-wrap">
+                    <button class="tv-dial" id="dial-ch" title="Turn channel dial" aria-label="Turn channel dial" style="transform: rotate(36deg);"></button>
+                    <span class="tv-dial-label">CH · 03</span>
+                  </div>
+                </div>
+
+                <div class="tv-speaker" aria-hidden="true">
+                  <div class="tv-slot"></div>
+                  <div class="tv-slot"></div>
+                  <div class="tv-slot"></div>
+                  <div class="tv-slot"></div>
+                  <div class="tv-slot"></div>
+                </div>
+
+                <div class="tv-led-row">
+                  <span class="tv-led"></span>
+                  <span>Live</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="tv-legs" aria-hidden="true">
+              <div class="tv-leg left"></div>
+              <div class="tv-leg right"></div>
+            </div>
           </div>
 
           <div class="starburst">
@@ -865,6 +1116,27 @@ dim_behind = 0.25</pre>
         } catch (_) {}
       });
     });
+
+    // Tactile CRT & Channel knobs on the 1950s TV
+    const tvScreen = document.getElementById("tv-screen");
+    const dialCrt = document.getElementById("dial-crt");
+    let crtOn = true;
+    if (dialCrt && tvScreen) {
+      dialCrt.addEventListener("click", () => {
+        crtOn = !crtOn;
+        tvScreen.classList.toggle("crt-off", !crtOn);
+        dialCrt.style.transform = crtOn ? "rotate(-28deg)" : "rotate(42deg)";
+      });
+    }
+
+    const dialCh = document.getElementById("dial-ch");
+    let chAngle = 36;
+    if (dialCh) {
+      dialCh.addEventListener("click", () => {
+        chAngle += 45;
+        dialCh.style.transform = `rotate(${chAngle}deg)`;
+      });
+    }
   </script>
 </body>
 </html>
