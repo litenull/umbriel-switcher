@@ -3,39 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>umbriel-switcher — rcmd-style hold-CMD window switcher for Umbriel</title>
+  <title>umbriel-switcher — Hold ⌘. Type a letter.</title>
   <meta name="description" content="rcmd-style hold-CMD visual window switcher with live Wayland previews, first-letter jumping & cycling, and zero C dependencies for the Umbriel compositor." />
-  <meta name="theme-color" content="#f3ede0" />
+  <meta name="theme-color" content="#e2ded4" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="umbriel-switcher — Hold ⌘. Type a letter." />
-  <meta property="og:description" content="Visual window switcher with live Wayland previews for the Umbriel compositor. Pure Rust, zero C dependencies." />
+  <meta property="og:description" content="rcmd-style visual window switcher with live Wayland previews for the Umbriel compositor. Pure Rust, zero C dependencies." />
   <meta property="og:url" content="https://litenull.github.io/umbriel-switcher/" />
   <meta property="og:image" content="https://raw.githubusercontent.com/litenull/umbriel-switcher/main/demo.gif" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e3157'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='none' stroke='%23efc64f' stroke-width='3'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia,serif' font-size='32' font-weight='700' fill='%23efc64f'%3E%E2%8C%98%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232b2c29'/%3E%3Crect x='4' y='4' width='56' height='56' rx='10' fill='none' stroke='%23e2ded4' stroke-width='2.5' stroke-dasharray='6 4'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='sans-serif' font-size='32' font-weight='700' fill='%23c03932'%3E%E2%8C%98%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cookie&family=Fredoka:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Nunito:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Boogaloo&family=Cookie&family=IBM+Plex+Mono:wght@400;500;600&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --paper: #f3ede0;
-      --paper-warm: #eae1ce;
-      --paper-card: #faf5e8;
-      --lime: #d5dd88;
-      --rose: #d99ca5;
-      --rose-light: #e7b8bf;
-      --navy: #1d3156;
-      --navy-dark: #13213c;
-      --gold: #f0c850;
-      --red: #c23b2a;
-      --red-dark: #98281b;
-      --pine: #1a3822;
-      --ink: #23241f;
-      --ink-soft: #4e4e44;
-      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      --display: "Fredoka", "Nunito", ui-rounded, sans-serif;
+      --paper: #e3dfd5;
+      --paper-light: #edeae0;
+      --paper-dark: #d6d1c5;
+      --ink: #2c2d2a;
+      --ink-deep: #1e1f1d;
+      --ink-soft: #52534e;
+      --red: #be3832;
+      --red-dark: #9c2a25;
+      --script: "Cookie", cursive;
+      --poster: "Boogaloo", ui-rounded, sans-serif;
       --body: "Nunito", ui-rounded, -apple-system, sans-serif;
-      --script: "Cookie", "Brush Script MT", cursive;
+      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -47,67 +41,84 @@
       color: var(--ink);
       line-height: 1.55;
       overflow-x: hidden;
+      padding: 18px;
+      /* Authentic fine halftone newsprint dot screen */
       background-image:
-        radial-gradient(rgba(30, 49, 87, 0.055) 1px, transparent 1px),
-        radial-gradient(rgba(194, 59, 42, 0.035) 1px, transparent 1px);
-      background-size: 16px 16px, 24px 24px;
-      background-position: 0 0, 8px 8px;
+        radial-gradient(rgba(44, 45, 42, 0.085) 1px, transparent 1px),
+        radial-gradient(rgba(44, 45, 42, 0.045) 1px, transparent 1px);
+      background-size: 8px 8px, 16px 16px;
+      background-position: 0 0, 4px 4px;
     }
 
     a { color: inherit; text-decoration: none; }
 
+    /* Outer 1950s Newspaper Ad Dashed Frame with Solid Corner Triangles */
+    .ad-sheet {
+      max-width: 1140px;
+      margin: 0 auto;
+      position: relative;
+      border: 3.5px dashed var(--ink);
+      border-radius: 6px;
+      background-color: rgba(235, 232, 223, 0.72);
+      background-image: radial-gradient(rgba(44, 45, 42, 0.07) 1px, transparent 1px);
+      background-size: 6px 6px;
+      overflow: hidden;
+    }
+
+    .corner {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      background: var(--ink);
+      z-index: 20;
+      pointer-events: none;
+    }
+    .corner.tl { top: 0; left: 0; clip-path: polygon(0 0, 100% 0, 0 100%); }
+    .corner.tr { top: 0; right: 0; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+    .corner.bl { bottom: 0; left: 0; clip-path: polygon(0 0, 0 100%, 100% 100%); }
+    .corner.br { bottom: 0; right: 0; clip-path: polygon(100% 0, 0 100%, 100% 100%); }
+
     .container {
-      width: min(1080px, calc(100% - 40px));
+      width: min(980px, calc(100% - 48px));
       margin: 0 auto;
     }
 
-    /* Vintage Magazine Header */
+    /* Header */
     header {
-      background: var(--paper);
-      border-bottom: 2px solid var(--navy);
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      box-shadow: 0 3px 0 rgba(29, 49, 86, 0.12);
+      border-bottom: 2.5px dashed rgba(44, 45, 42, 0.45);
+      padding: 16px 0;
     }
 
     .nav-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 74px;
+      gap: 16px;
     }
 
-    .crest-brand {
+    .brand {
       display: inline-flex;
       align-items: center;
+      font-family: var(--script);
+      font-size: 2.4rem;
+      line-height: 0.95;
+      color: var(--ink-deep);
+      letter-spacing: 0.01em;
     }
 
-    .crest-badge {
-      background: var(--navy);
-      color: var(--gold);
-      border: 2px solid var(--gold);
-      outline: 2px solid var(--navy);
-      border-radius: 8px 8px 18px 18px;
-      padding: 5px 20px 6px;
-      font-family: var(--script);
-      font-size: 1.95rem;
-      font-weight: 400;
-      line-height: 1;
-      transform: rotate(-2deg);
-      box-shadow: 2px 3px 0 rgba(29, 49, 86, 0.28);
+    .brand-dot {
+      color: var(--red);
     }
 
     .nav-links {
       display: flex;
       align-items: center;
       gap: 24px;
-      font-family: var(--display);
-      font-size: 0.9rem;
-      font-weight: 600;
-      text-transform: uppercase;
+      font-family: var(--poster);
+      font-size: 1.05rem;
       letter-spacing: 0.08em;
-      color: var(--navy);
+      text-transform: uppercase;
+      color: var(--ink);
     }
 
     .nav-links a {
@@ -115,45 +126,168 @@
       align-items: center;
       line-height: 1;
       padding: 8px 0;
+      transition: color 0.12s;
     }
 
     .nav-links a:hover { color: var(--red); }
 
     .btn-nav {
       background: var(--red);
-      color: var(--paper-card) !important;
+      color: var(--paper-light) !important;
       padding: 8px 16px !important;
-      border-radius: 8px;
-      border: 2px solid var(--navy);
-      box-shadow: 3px 3px 0 var(--navy);
+      border-radius: 6px;
+      border: 2.5px solid var(--ink);
+      box-shadow: 3px 3px 0 var(--ink);
       transition: transform 0.1s, box-shadow 0.1s;
     }
 
     .btn-nav:hover {
+      background: var(--red-dark);
       transform: translate(-1px, -1px);
-      box-shadow: 4px 4px 0 var(--navy);
+      box-shadow: 4px 4px 0 var(--ink);
     }
 
-    /* Upper Magazine Illustration Stage */
-    .hero-stage {
-      padding: 54px 0 38px;
+    /* Hero */
+    .hero {
+      padding: 44px 0 54px;
+      text-align: center;
       position: relative;
     }
 
-    .hero-tv-wrap {
+    /* Brush-painted charcoal banner like "1950'S STYLE" */
+    .brush-banner {
+      display: inline-block;
+      position: relative;
+      padding: 10px 34px 9px;
+      margin-bottom: 14px;
+      transform: rotate(-1.5deg);
+    }
+
+    .brush-banner svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+    }
+
+    .brush-banner span {
+      position: relative;
+      z-index: 1;
+      font-family: var(--poster);
+      font-size: clamp(1.15rem, 2.4vw, 1.55rem);
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--paper-light);
+      display: block;
+    }
+
+    .hero-title-wrap {
+      position: relative;
+      display: inline-block;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-family: var(--script);
+      font-size: clamp(3.4rem, 7.6vw, 5.4rem);
+      font-weight: 400;
+      color: var(--ink-deep);
+      line-height: 0.96;
+      letter-spacing: 0.01em;
+    }
+
+    h1 .accent-cmd {
+      color: var(--red);
+      font-family: var(--poster);
+      font-size: 0.72em;
+      vertical-align: 0.06em;
+    }
+
+    .hand-underline {
+      display: block;
+      width: min(360px, 80%);
+      height: 14px;
+      margin: 4px auto 14px;
+    }
+
+    .hero-sub {
+      max-width: 610px;
+      margin: 0 auto 26px;
+      font-size: 1.04rem;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+
+    .hero-sub a {
+      color: var(--red);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 36px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 24px;
+      border-radius: 8px;
+      font-family: var(--poster);
+      font-size: 1.12rem;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      border: 2.5px solid var(--ink);
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+
+    .btn-red {
+      background: var(--red);
+      color: var(--paper-light);
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+
+    .btn-red:hover {
+      background: var(--red-dark);
+      transform: translate(-1px, -1px);
+      box-shadow: 5px 5px 0 var(--ink);
+    }
+
+    .btn-ink {
+      background: var(--paper-light);
+      color: var(--ink-deep);
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+
+    .btn-ink:hover {
+      background: #f5f2e8;
+      transform: translate(-1px, -1px);
+      box-shadow: 5px 5px 0 var(--ink);
+    }
+
+    /* Two-Tone 1950s Ink & Halftone CRT Television Set */
+    .tv-stage {
       max-width: 820px;
       margin: 0 auto;
       position: relative;
+      padding-top: 38px;
     }
 
-    /* Right vintage starburst badge perched cleanly off top-right of the TV */
-    .starburst {
-      width: 124px;
-      height: 124px;
+    /* Red starburst seal matching the reference ad's HI-RES seal */
+    .starburst-red {
+      width: 122px;
+      height: 122px;
       position: absolute;
-      top: 10px;
-      right: -82px;
-      z-index: 6;
+      top: 4px;
+      right: -86px;
+      z-index: 8;
       display: grid;
       place-items: center;
       text-align: center;
@@ -161,50 +295,51 @@
       pointer-events: none;
     }
 
-    .starburst svg {
+    .starburst-red svg {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
-      filter: drop-shadow(3px 4px 0 rgba(29, 49, 86, 0.25));
     }
 
-    .starburst-text {
+    .starburst-red-txt {
       position: relative;
       z-index: 2;
-      font-family: var(--display);
-      color: var(--paper-card);
-      font-weight: 600;
-      line-height: 1.15;
+      font-family: var(--poster);
+      color: var(--paper-light);
+      line-height: 1.05;
+      letter-spacing: 0.04em;
     }
 
-    .starburst-text span {
+    .starburst-red-txt span {
       display: block;
-      font-size: 0.68rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--gold);
+      font-size: 0.78rem;
+      letter-spacing: 0.09em;
     }
 
-    .starburst-text strong {
-      font-size: 1.45rem;
-      font-weight: 700;
-      letter-spacing: -0.01em;
+    .starburst-red-txt strong {
+      display: block;
+      font-size: 1.65rem;
+      margin: 1px 0;
     }
 
-    /* Center 1950s Console CRT Television Set */
-    .tv-unit {
-      position: relative;
-      padding-top: 36px;
+    /* Action burst lines to the left of the TV (like the speaker burst lines in the ad!) */
+    .burst-lines {
+      position: absolute;
+      left: -58px;
+      top: 120px;
+      width: 48px;
+      height: 110px;
+      pointer-events: none;
     }
 
     .tv-antennas {
       position: absolute;
-      top: -6px;
+      top: -4px;
       left: 50%;
       transform: translateX(-50%);
       width: 210px;
-      height: 54px;
+      height: 52px;
       pointer-events: none;
       z-index: 1;
     }
@@ -212,71 +347,59 @@
     .tv-cabinet {
       position: relative;
       z-index: 2;
-      background: linear-gradient(155deg, #9b5a34 0%, #7c4223 48%, #5c2e16 100%);
-      border: 3px solid var(--navy);
+      background-color: var(--ink);
+      background-image: radial-gradient(rgba(227, 223, 213, 0.11) 1px, transparent 1px);
+      background-size: 5px 5px;
+      border: 3px solid var(--ink-deep);
       border-radius: 26px;
       padding: 16px 16px 18px;
-      box-shadow:
-        inset 0 2px 0 rgba(255, 224, 185, 0.32),
-        inset 0 -4px 0 rgba(36, 16, 6, 0.45),
-        8px 9px 0 var(--navy);
+      box-shadow: 9px 9px 0 rgba(44, 45, 42, 0.28);
       display: grid;
-      grid-template-columns: 1fr 92px;
+      grid-template-columns: 1fr 94px;
       gap: 14px;
       align-items: stretch;
     }
 
-    /* Cream-enamel CRT bezel housing */
     .tv-bezel {
-      background: linear-gradient(160deg, #f8f2e2 0%, #e5dac1 100%);
-      border: 2.5px solid var(--navy);
+      background: var(--paper-light);
+      border: 2.5px solid var(--ink-deep);
       border-radius: 20px;
-      padding: 11px;
-      box-shadow:
-        inset 0 2px 0 rgba(255, 255, 255, 0.75),
-        inset 0 -2px 5px rgba(29, 49, 86, 0.22);
+      padding: 10px;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55);
     }
 
-    /* Curved CRT glass viewport with scanlines, vignette & specular glare overlay */
     .tv-screen {
       position: relative;
       border-radius: 18px / 14px;
       overflow: hidden;
-      background: #0d1018;
-      border: 2.5px solid #161c2c;
-      box-shadow:
-        inset 0 0 0 2px rgba(0, 0, 0, 0.65),
-        0 1px 0 rgba(255, 255, 255, 0.6);
+      background: #101218;
+      border: 2.5px solid var(--ink-deep);
     }
 
     .tv-screen img {
       display: block;
       width: 100%;
       height: auto;
-      filter: contrast(1.03) saturate(1.04);
+      filter: contrast(1.04);
     }
 
-    /* CRT Overlay: subtle scanlines + curved edge vignette + glass reflection */
     .tv-crt-overlay {
       position: absolute;
       inset: 0;
       pointer-events: none;
       border-radius: inherit;
       background:
-        /* Curved diagonal glass specular reflection */
         linear-gradient(
           126deg,
           rgba(255, 255, 255, 0.16) 0%,
-          rgba(255, 255, 255, 0.05) 18%,
+          rgba(255, 255, 255, 0.04) 18%,
           rgba(255, 255, 255, 0) 34%
         ),
-        /* Soft corner CRT vignette */
         radial-gradient(
           ellipse at 50% 50%,
           rgba(0, 0, 0, 0) 64%,
-          rgba(6, 10, 18, 0.34) 100%
+          rgba(8, 10, 14, 0.34) 100%
         ),
-        /* Fine horizontal CRT scanlines */
         repeating-linear-gradient(
           0deg,
           rgba(0, 0, 0, 0.13) 0px,
@@ -284,24 +407,19 @@
           rgba(255, 255, 255, 0.015) 1px,
           rgba(255, 255, 255, 0.015) 3px
         );
-      box-shadow:
-        inset 0 0 18px rgba(0, 0, 0, 0.55),
-        inset 0 1px 1px rgba(255, 255, 255, 0.28);
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
     }
 
     .tv-screen.crt-off .tv-crt-overlay {
-      background: linear-gradient(
-        126deg,
-        rgba(255, 255, 255, 0.08) 0%,
-        rgba(255, 255, 255, 0) 26%
-      );
-      box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.35);
+      background: linear-gradient(126deg, rgba(255, 255, 255, 0.08) 0%, transparent 25%);
+      box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.3);
     }
 
-    /* Classic right-side control panel: dials, speaker louvers, jewel light */
     .tv-panel {
-      background: linear-gradient(180deg, #efe6d1 0%, #dcd0b4 100%);
-      border: 2.5px solid var(--navy);
+      background-color: var(--paper);
+      background-image: radial-gradient(rgba(44, 45, 42, 0.09) 1px, transparent 1px);
+      background-size: 5px 5px;
+      border: 2.5px solid var(--ink-deep);
       border-radius: 14px;
       padding: 12px 8px 10px;
       display: flex;
@@ -309,26 +427,23 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7);
     }
 
     .tv-badge {
-      background: var(--navy);
-      color: var(--gold);
-      border: 1.5px solid var(--gold);
+      background: var(--ink);
+      color: var(--paper-light);
       border-radius: 6px;
-      padding: 2px 9px;
+      padding: 2px 10px;
       font-family: var(--script);
-      font-size: 1.05rem;
+      font-size: 1.18rem;
       line-height: 1.05;
-      white-space: nowrap;
     }
 
     .tv-dials {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
+      gap: 11px;
     }
 
     .tv-dial-wrap {
@@ -342,9 +457,9 @@
       width: 44px;
       height: 44px;
       border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #fffdf6 0%, #dfd2b5 60%, #bfa980 100%);
-      border: 2.5px solid var(--navy);
-      box-shadow: 2px 3px 0 rgba(29, 49, 86, 0.32), inset 0 0 0 3px rgba(240, 200, 80, 0.45);
+      background: var(--paper-light);
+      border: 2.5px solid var(--ink-deep);
+      box-shadow: 2px 3px 0 var(--ink);
       position: relative;
       cursor: pointer;
       transition: transform 0.2s ease;
@@ -358,16 +473,15 @@
       width: 5px;
       height: 16px;
       transform: translateX(-50%);
-      background: var(--navy);
+      background: var(--ink-deep);
       border-radius: 3px;
     }
 
     .tv-dial-label {
-      font-size: 0.56rem;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--navy);
+      font-family: var(--poster);
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      color: var(--ink);
     }
 
     .tv-speaker {
@@ -375,221 +489,131 @@
       display: flex;
       flex-direction: column;
       gap: 5px;
-      padding: 4px 4px;
+      padding: 2px 4px;
     }
 
     .tv-slot {
       height: 4px;
       border-radius: 99px;
-      background: var(--navy);
-      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+      background: var(--ink);
     }
 
     .tv-led-row {
       display: flex;
       align-items: center;
       gap: 5px;
-      font-size: 0.56rem;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      color: var(--navy);
-      text-transform: uppercase;
+      font-family: var(--poster);
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      color: var(--ink);
     }
 
     .tv-led {
-      width: 9px;
-      height: 9px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
-      background: radial-gradient(circle at 35% 35%, #ff9b8a, #d93829 65%, #7e1910);
-      border: 1.5px solid var(--navy);
-      box-shadow: 0 0 6px rgba(217, 56, 41, 0.7);
+      background: var(--red);
+      border: 2px solid var(--ink-deep);
     }
 
-    /* Mid-century tapered wooden TV legs */
     .tv-legs {
       display: flex;
       justify-content: space-between;
-      padding: 0 44px;
+      padding: 0 46px;
       height: 16px;
     }
 
     .tv-leg {
       width: 24px;
       height: 16px;
-      background: #5c2e16;
-      border: 2.5px solid var(--navy);
+      background: var(--ink);
+      border: 2px solid var(--ink-deep);
       border-top: none;
-      border-radius: 0 0 6px 6px;
-      box-shadow: 3px 3px 0 rgba(29, 49, 86, 0.24);
+      border-radius: 0 0 5px 5px;
     }
 
     .tv-leg.left { transform: skewX(-14deg); }
     .tv-leg.right { transform: skewX(14deg); }
 
-    /* SIGNATURE 1950s LIME / CHARTREUSE EDITORIAL BAND */
-    .lime-band {
-      background-color: var(--lime);
-      background-image: radial-gradient(rgba(26, 56, 34, 0.08) 1px, transparent 1px);
-      background-size: 10px 10px;
-      border-top: 2px solid var(--navy);
-      border-bottom: 2px solid var(--navy);
-      padding: 46px 0 44px;
-      text-align: center;
-    }
-
-    h1.vintage-headline {
-      font-family: var(--display);
-      font-weight: 700;
-      font-size: clamp(2.3rem, 5.4vw, 3.9rem);
-      color: var(--pine);
-      letter-spacing: -0.02em;
-      line-height: 1.06;
-      margin-bottom: 14px;
-    }
-
-    .editorial-copy {
-      max-width: 680px;
-      margin: 0 auto 26px;
-      font-size: 1.06rem;
-      font-weight: 600;
-      color: #263222;
-      line-height: 1.6;
-    }
-
-    .editorial-copy a {
-      color: var(--navy);
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
-
-    .cta-row {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 14px;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 12px 24px;
-      border-radius: 10px;
-      font-family: var(--display);
-      font-weight: 600;
-      font-size: 0.95rem;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      border: 2px solid var(--navy);
-      cursor: pointer;
-      transition: transform 0.12s, box-shadow 0.12s;
-    }
-
-    .btn-red {
-      background: var(--red);
-      color: var(--paper-card);
-      box-shadow: 4px 4px 0 var(--navy);
-    }
-
-    .btn-red:hover {
-      background: #d24432;
-      transform: translate(-1px, -1px);
-      box-shadow: 5px 5px 0 var(--navy);
-    }
-
-    .btn-cream {
-      background: var(--paper-card);
-      color: var(--navy);
-      box-shadow: 4px 4px 0 var(--navy);
-    }
-
-    .btn-cream:hover {
-      background: #fffdf6;
-      transform: translate(-1px, -1px);
-      box-shadow: 5px 5px 0 var(--navy);
-    }
-
-    /* Sections on Cream Paper */
-    section.paper-section {
-      padding: 60px 0;
+    /* Sections */
+    section.block {
+      padding: 50px 0;
+      border-top: 2.5px dashed rgba(44, 45, 42, 0.4);
     }
 
     .section-head {
       text-align: center;
-      margin-bottom: 34px;
+      margin-bottom: 30px;
     }
 
     .section-kicker {
       font-family: var(--script);
-      font-size: 1.95rem;
-      line-height: 1.05;
+      font-size: 2.15rem;
+      line-height: 0.95;
       color: var(--red);
       margin-bottom: 4px;
     }
 
     .section-head h2 {
-      font-family: var(--display);
-      font-size: clamp(1.85rem, 3.5vw, 2.55rem);
-      font-weight: 600;
-      color: var(--pine);
-      letter-spacing: -0.01em;
-      margin-bottom: 8px;
+      font-family: var(--poster);
+      font-size: clamp(1.9rem, 3.6vw, 2.55rem);
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-deep);
     }
 
     .section-head p {
-      max-width: 620px;
-      margin: 0 auto;
+      max-width: 600px;
+      margin: 8px auto 0;
+      font-weight: 700;
       color: var(--ink-soft);
-      font-weight: 600;
     }
 
-    /* Retro Feature Cards */
+    /* 3 Simple Feature Boxes */
     .features-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 18px;
+      gap: 20px;
     }
 
     .feature-card {
-      background: var(--paper-card);
-      border: 2px solid var(--navy);
-      border-radius: 10px;
+      background: var(--paper-light);
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
       padding: 22px 20px;
-      box-shadow: 5px 5px 0 var(--navy);
-      transition: transform 0.14s;
+      box-shadow: 5px 5px 0 var(--ink);
+      transition: transform 0.12s;
     }
 
-    .feature-card:hover {
-      transform: translate(-2px, -2px);
-    }
+    .feature-card:hover { transform: translate(-2px, -2px); }
 
-    .feature-num {
+    .feature-icon {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 36px;
-      height: 36px;
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
-      background: var(--navy);
-      color: var(--gold);
-      border: 2px solid var(--gold);
-      outline: 2px solid var(--navy);
-      font-weight: 700;
-      font-size: 1rem;
-      margin-bottom: 14px;
+      background: var(--red);
+      color: var(--paper-light);
+      border: 2.5px solid var(--ink);
+      font-family: var(--poster);
+      font-size: 1.2rem;
+      margin-bottom: 12px;
     }
 
     .feature-card h3 {
-      font-family: var(--display);
-      font-size: 1.12rem;
-      font-weight: 600;
-      color: var(--navy);
-      margin-bottom: 8px;
-      letter-spacing: 0.01em;
+      font-family: var(--poster);
+      font-size: 1.32rem;
+      font-weight: 400;
+      letter-spacing: 0.03em;
+      color: var(--ink-deep);
+      margin-bottom: 6px;
     }
 
     .feature-card p {
-      font-size: 0.93rem;
+      font-size: 0.94rem;
       font-weight: 600;
       color: var(--ink-soft);
     }
@@ -597,87 +621,75 @@
     code {
       font-family: var(--mono);
       font-size: 0.8em;
-      background: var(--paper-warm);
+      background: var(--paper-dark);
       padding: 1px 5px;
       border-radius: 4px;
-      color: var(--navy);
+      color: var(--ink-deep);
     }
 
-    /* Vintage Lined Index Cards for Install */
-    .install-section {
-      background: var(--paper-warm);
-      border-top: 2px dashed var(--navy);
-      border-bottom: 2px dashed var(--navy);
-      padding: 60px 0;
-    }
-
+    /* Install Cards */
     .install-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 20px;
+      gap: 18px;
     }
 
-    .recipe-card {
-      background: var(--paper-card);
-      border: 2px solid var(--navy);
+    .code-card {
+      background: var(--paper-light);
+      border: 2.5px solid var(--ink);
       border-radius: 10px;
       overflow: hidden;
-      box-shadow: 5px 5px 0 rgba(29, 49, 86, 0.28);
+      box-shadow: 5px 5px 0 var(--ink);
     }
 
-    .recipe-head {
-      background: var(--navy);
-      color: var(--gold);
-      padding: 11px 16px;
+    .code-head {
+      background-color: var(--ink);
+      background-image: radial-gradient(rgba(227, 223, 213, 0.14) 1px, transparent 1px);
+      background-size: 5px 5px;
+      color: var(--paper-light);
+      padding: 10px 15px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-family: var(--display);
-      font-weight: 600;
-      font-size: 0.92rem;
-      letter-spacing: 0.04em;
+      font-family: var(--poster);
+      font-size: 1.05rem;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
     }
 
     .copy-btn {
-      font-family: var(--display);
-      font-size: 0.72rem;
-      font-weight: 700;
+      font-family: var(--poster);
+      font-size: 0.85rem;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      letter-spacing: 0.1em;
-      padding: 4px 10px;
-      border-radius: 4px;
-      background: var(--gold);
-      color: var(--navy-dark);
-      border: 1.5px solid var(--paper-card);
+      padding: 3px 11px;
+      border-radius: 5px;
+      background: var(--red);
+      color: var(--paper-light);
+      border: 2px solid var(--paper-light);
       cursor: pointer;
     }
 
-    .copy-btn:hover { background: #ffe07d; }
+    .copy-btn:hover { background: var(--red-dark); }
 
-    .recipe-card pre {
-      padding: 16px;
+    .code-card pre {
+      padding: 15px;
       overflow-x: auto;
       font-family: var(--mono);
       font-size: 0.8rem;
-      line-height: 1.65;
-      color: var(--navy-dark);
-      background: repeating-linear-gradient(
-        180deg,
-        transparent 0px,
-        transparent 25px,
-        rgba(29, 49, 86, 0.05) 26px
-      );
+      line-height: 1.62;
+      color: var(--ink-deep);
     }
 
-    .c-muted { color: #7a7364; }
+    .c-muted { color: #757268; }
 
     /* Controls Table */
-    .menu-table {
-      background: var(--paper-card);
-      border: 2px solid var(--navy);
+    .table-card {
+      background: var(--paper-light);
+      border: 2.5px solid var(--ink);
       border-radius: 10px;
       overflow: hidden;
-      box-shadow: 6px 6px 0 var(--navy);
+      box-shadow: 5px 5px 0 var(--ink);
     }
 
     table {
@@ -688,22 +700,25 @@
 
     th, td {
       text-align: left;
-      padding: 13px 18px;
-      border-bottom: 1.5px dashed rgba(29, 49, 86, 0.25);
+      padding: 12px 18px;
+      border-bottom: 1.5px dashed rgba(44, 45, 42, 0.3);
     }
 
     tr:last-child td { border-bottom: none; }
 
     th {
-      background: var(--lime);
-      color: var(--pine);
-      font-size: 0.78rem;
-      letter-spacing: 0.14em;
+      background-color: var(--ink);
+      background-image: radial-gradient(rgba(227, 223, 213, 0.14) 1px, transparent 1px);
+      background-size: 5px 5px;
+      color: var(--paper-light);
+      font-family: var(--poster);
+      font-size: 0.96rem;
+      font-weight: 400;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
-      border-bottom: 2px solid var(--navy);
     }
 
-    td { font-weight: 600; color: var(--ink); }
+    td { font-weight: 700; color: var(--ink); }
 
     kbd {
       font-family: var(--mono);
@@ -712,55 +727,56 @@
       padding: 2px 7px;
       border-radius: 4px;
       background: var(--paper);
-      border: 1.5px solid var(--navy);
-      box-shadow: 1px 2px 0 var(--navy);
-      color: var(--navy);
+      border: 1.5px solid var(--ink);
+      box-shadow: 2px 2px 0 var(--ink);
+      color: var(--ink-deep);
     }
 
-    /* Dusty-Rose Footer Band */
-    footer.rose-footer {
-      background: var(--rose);
-      border-top: 2px solid var(--navy);
-      padding: 28px 0;
+    /* Ink Footer Bar */
+    footer {
+      background-color: var(--ink);
+      background-image: radial-gradient(rgba(227, 223, 213, 0.12) 1px, transparent 1px);
+      background-size: 5px 5px;
+      color: var(--paper-light);
+      padding: 22px 0;
+      border-top: 2.5px solid var(--ink-deep);
     }
 
     .footer-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 20px;
       flex-wrap: wrap;
+      gap: 14px;
     }
 
-    .footer-brandline {
-      font-family: var(--display);
-      font-size: 1rem;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      color: var(--navy-dark);
+    .footer-brand {
+      font-family: var(--poster);
+      font-size: 1.05rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
     }
 
     .footer-links {
       display: flex;
       flex-wrap: wrap;
       gap: 20px;
-      font-family: var(--display);
-      font-size: 0.86rem;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      color: var(--navy);
+      font-family: var(--poster);
+      font-size: 0.96rem;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
     }
 
-    .footer-links a:hover { color: var(--red-dark); text-decoration: underline; }
+    .footer-links a:hover { color: #f08a84; text-decoration: underline; }
 
     @media (max-width: 960px) {
-      .starburst { display: none; }
-      .features-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .starburst-red, .burst-lines { display: none; }
+      .features-grid { grid-template-columns: 1fr; }
       .install-grid { grid-template-columns: 1fr; }
     }
 
     @media (max-width: 600px) {
-      .features-grid { grid-template-columns: 1fr; }
+      body { padding: 8px; }
       .nav-links a:not(.btn-nav) { display: none; }
       .tv-cabinet { grid-template-columns: 1fr; }
       .tv-panel { flex-direction: row; padding: 8px 12px; }
@@ -770,34 +786,88 @@
   </style>
 </head>
 <body>
-  <header>
-    <div class="container nav-inner">
-      <a href="#" class="crest-brand">
-        <span class="crest-badge">umbriel-switcher</span>
-      </a>
-      <nav class="nav-links">
-        <a href="#features">Features</a>
-        <a href="#install">Install</a>
-        <a href="#controls">Controls</a>
-        <a class="btn-nav" href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">GitHub ↗</a>
-      </nav>
-    </div>
-  </header>
+  <div class="ad-sheet">
+    <div class="corner tl" aria-hidden="true"></div>
+    <div class="corner tr" aria-hidden="true"></div>
+    <div class="corner bl" aria-hidden="true"></div>
+    <div class="corner br" aria-hidden="true"></div>
 
-  <main>
-    <!-- Top Cream Paper Stage -->
-    <section class="hero-stage">
-      <div class="container">
-        <div class="hero-tv-wrap">
-          <div class="tv-unit">
-            <!-- Rabbit-ear V antennas -->
-            <svg class="tv-antennas" viewBox="0 0 210 54" aria-hidden="true">
-              <line x1="105" y1="48" x2="34" y2="8" stroke="#1d3156" stroke-width="3.5" stroke-linecap="round" />
-              <line x1="105" y1="48" x2="176" y2="8" stroke="#1d3156" stroke-width="3.5" stroke-linecap="round" />
-              <circle cx="34" cy="8" r="5" fill="#f0c850" stroke="#1d3156" stroke-width="2.2" />
-              <circle cx="176" cy="8" r="5" fill="#f0c850" stroke="#1d3156" stroke-width="2.2" />
-              <path d="M84 52 C84 40, 126 40, 126 52 Z" fill="#1d3156" />
-              <rect x="94" y="45" width="22" height="5" rx="2.5" fill="#f0c850" />
+    <header>
+      <div class="container nav-inner">
+        <a href="#" class="brand">umbriel<span class="brand-dot">-</span>switcher</a>
+        <nav class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#install">Install</a>
+          <a href="#controls">Controls</a>
+          <a class="btn-nav" href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">GitHub ↗</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container">
+          <!-- Hand-brushed dark banner -->
+          <div class="brush-banner">
+            <svg viewBox="0 0 360 54" preserveAspectRatio="none" aria-hidden="true">
+              <path
+                fill="#2c2d2a"
+                d="M16,9 C72,3 278,2 346,7 C355,8 358,15 352,21 C359,28 356,43 343,45 C270,51 78,52 14,46 C4,44 2,34 8,27 C2,20 5,11 16,9 Z"
+              />
+            </svg>
+            <span>Wayland Window Switcher</span>
+          </div>
+
+          <div class="hero-title-wrap">
+            <h1>Hold <span class="accent-cmd">⌘</span>. Type a letter.</h1>
+          </div>
+
+          <svg class="hand-underline" viewBox="0 0 360 14" aria-hidden="true">
+            <path d="M8,9 Q180,2 352,8" fill="none" stroke="#be3832" stroke-width="4.5" stroke-linecap="round" />
+          </svg>
+
+          <p class="hero-sub">
+            An rcmd-style visual window switcher with live Wayland previews for the
+            <a href="https://github.com/noctalia-dev/umbriel" target="_blank" rel="noopener">Umbriel</a>
+            compositor. Hold Super to see every window across workspaces, then tap a letter to jump.
+          </p>
+
+          <div class="cta-row">
+            <a class="btn btn-red" href="#install">Install</a>
+            <a class="btn btn-ink" href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">View on GitHub</a>
+          </div>
+
+          <!-- 1950s Halftone Ink CRT Television -->
+          <div class="tv-stage">
+            <!-- Hand-inked action lines on left -->
+            <svg class="burst-lines" viewBox="0 0 48 110" aria-hidden="true">
+              <line x1="6" y1="22" x2="40" y2="38" stroke="#2c2d2a" stroke-width="4" stroke-linecap="round" />
+              <line x1="2" y1="56" x2="42" y2="56" stroke="#2c2d2a" stroke-width="4" stroke-linecap="round" />
+              <line x1="10" y1="90" x2="40" y2="74" stroke="#2c2d2a" stroke-width="4" stroke-linecap="round" />
+            </svg>
+
+            <!-- Crimson starburst seal -->
+            <div class="starburst-red">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <polygon
+                  fill="#be3832"
+                  points="60,2 68,15 82,6 85,21 101,17 98,32 114,35 106,48 119,56 107,65 116,78 101,82 104,97 89,96 87,111 73,104 66,118 55,107 44,117 38,103 24,108 23,93 9,92 14,78 2,71 12,60 4,48 18,42 15,27 30,27 33,12 47,17"
+                />
+              </svg>
+              <div class="starburst-red-txt">
+                <span>PURE RUST</span>
+                <strong>18 MB</strong>
+                <span>ZERO C DEPS</span>
+              </div>
+            </div>
+
+            <!-- Rabbit-ear antennas -->
+            <svg class="tv-antennas" viewBox="0 0 210 52" aria-hidden="true">
+              <line x1="105" y1="46" x2="34" y2="8" stroke="#2c2d2a" stroke-width="4" stroke-linecap="round" />
+              <line x1="105" y1="46" x2="176" y2="8" stroke="#2c2d2a" stroke-width="4" stroke-linecap="round" />
+              <circle cx="34" cy="8" r="5" fill="#be3832" stroke="#2c2d2a" stroke-width="2.2" />
+              <circle cx="176" cy="8" r="5" fill="#be3832" stroke="#2c2d2a" stroke-width="2.2" />
+              <path d="M84 50 C84 38, 126 38, 126 50 Z" fill="#2c2d2a" />
             </svg>
 
             <div class="tv-cabinet">
@@ -822,7 +892,7 @@
                   </div>
                   <div class="tv-dial-wrap">
                     <button class="tv-dial" id="dial-ch" title="Turn channel dial" aria-label="Turn channel dial" style="transform: rotate(36deg);"></button>
-                    <span class="tv-dial-label">CH · 03</span>
+                    <span class="tv-dial-label">CH 03</span>
                   </div>
                 </div>
 
@@ -836,7 +906,7 @@
 
                 <div class="tv-led-row">
                   <span class="tv-led"></span>
-                  <span>Live</span>
+                  <span>ON</span>
                 </div>
               </div>
             </div>
@@ -846,200 +916,167 @@
               <div class="tv-leg right"></div>
             </div>
           </div>
+        </div>
+      </section>
 
-          <div class="starburst">
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <polygon
-                fill="#c23b2a"
-                stroke="#1d3156"
-                stroke-width="2.5"
-                points="60,4 70,18 87,10 89,27 107,28 101,44 117,54 104,66 113,82 96,87 97,105 80,101 73,117 60,106 47,117 40,101 23,105 24,87 7,82 16,66 3,54 19,44 13,28 31,27 33,10 50,18"
-              />
-            </svg>
-            <div class="starburst-text">
-              <span>Pure Rust</span>
-              <strong>18 MB</strong>
-              <span>Native</span>
+      <!-- Features: 3 Crisp Boxes -->
+      <section class="block" id="features">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">Features</div>
+            <h2>Fast, Visual, Out of Your Way</h2>
+          </div>
+
+          <div class="features-grid">
+            <div class="feature-card">
+              <div class="feature-icon">⌘</div>
+              <h3>Hold or Tap-Then-Hold</h3>
+              <p>Hold <code>Super</code> (200 ms) so fast chords and arrow keys stay untouched — or tap and hold for an instant 0 ms open.</p>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon">S</div>
+              <h3>First-Letter Cycling</h3>
+              <p>Type the first letter of any app to jump straight to it, or press the same letter again to cycle matches across workspaces.</p>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon">▣</div>
+              <h3>Live Native Previews</h3>
+              <p>Real Wayland window thumbnails in a pure-Rust, ~18 MB HiDPI overlay with zero C dependencies.</p>
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- 1950s Lime Horizon Band -->
-    <section class="lime-band">
-      <div class="container">
-        <h1 class="vintage-headline">Hold ⌘. Type a letter.</h1>
-        <p class="editorial-copy">
-          An rcmd-style visual window switcher with live Wayland previews for the
-          <a href="https://github.com/noctalia-dev/umbriel" target="_blank" rel="noopener">Umbriel</a>
-          compositor. Hold Super to see every open window across all workspaces, tap the first letter of any app to jump, or press again to cycle matches.
-        </p>
-        <div class="cta-row">
-          <a class="btn btn-red" href="#install">Install</a>
-          <a class="btn btn-cream" href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">View on GitHub</a>
-        </div>
-      </div>
-    </section>
-
-    <!-- Features Section -->
-    <section class="paper-section" id="features">
-      <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Features</div>
-          <h2>Fast, visual, out of your way</h2>
-        </div>
-
-        <div class="features-grid">
-          <div class="feature-card">
-            <div class="feature-num">⌘</div>
-            <h3>Hold or Tap-Then-Hold</h3>
-            <p>Hold <code>Super</code> (200 ms) so quick chords and arrow keys stay untouched — or tap and hold for an instant 0 ms open.</p>
+      <!-- Install -->
+      <section class="block" id="install">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">Install</div>
+            <h2>Quick Setup</h2>
+            <p>Requires Umbriel 1.0+ and membership in the <code>input</code> group.</p>
           </div>
-          <div class="feature-card">
-            <div class="feature-num">S</div>
-            <h3>First-Letter Cycling</h3>
-            <p>Type the first letter of any app to jump straight to it, or press the same letter again to cycle matches across workspaces.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-num">▣</div>
-            <h3>Live Native Previews</h3>
-            <p>Real Wayland window thumbnails in a pure-Rust, ~18 MB HiDPI overlay with zero C dependencies.</p>
-          </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- Lined Vintage Index Cards for Install -->
-    <section class="install-section" id="install">
-      <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Install</div>
-          <h2>Quick Setup</h2>
-          <p>Works on NixOS, Arch, Fedora, Debian, or any Linux distro running Umbriel 1.0+. Add your user to the <code>input</code> group first.</p>
-        </div>
-
-        <div class="install-grid">
-          <div class="recipe-card">
-            <div class="recipe-head">
-              <span>Cargo</span>
-              <button class="copy-btn" data-copy="git clone https://github.com/litenull/umbriel-switcher.git&#10;cd umbriel-switcher&#10;cargo build --release&#10;install -Dm755 target/release/umbriel-switcher ~/.local/bin/umbriel-switcher">Copy</button>
-            </div>
-            <pre><span class="c-muted"># Zero C system libraries needed</span>
+          <div class="install-grid">
+            <div class="code-card">
+              <div class="code-head">
+                <span>Cargo</span>
+                <button class="copy-btn" data-copy="git clone https://github.com/litenull/umbriel-switcher.git&#10;cd umbriel-switcher&#10;cargo build --release&#10;install -Dm755 target/release/umbriel-switcher ~/.local/bin/umbriel-switcher">Copy</button>
+              </div>
+              <pre><span class="c-muted"># Zero C system libraries needed</span>
 git clone https://github.com/litenull/umbriel-switcher.git
 cd umbriel-switcher
 cargo build --release
 install -Dm755 target/release/umbriel-switcher \
   ~/.local/bin/umbriel-switcher</pre>
-          </div>
-
-          <div class="recipe-card">
-            <div class="recipe-head">
-              <span>Nix Flake</span>
-              <button class="copy-btn" data-copy="nix run github:litenull/umbriel-switcher">Copy</button>
             </div>
-            <pre><span class="c-muted"># Run directly</span>
+
+            <div class="code-card">
+              <div class="code-head">
+                <span>Nix Flake</span>
+                <button class="copy-btn" data-copy="nix run github:litenull/umbriel-switcher">Copy</button>
+              </div>
+              <pre><span class="c-muted"># Run directly</span>
 nix run github:litenull/umbriel-switcher
 
 <span class="c-muted"># Or build locally</span>
 nix build github:litenull/umbriel-switcher</pre>
-          </div>
-
-          <div class="recipe-card">
-            <div class="recipe-head">
-              <span>Systemd Autostart</span>
-              <button class="copy-btn" data-copy="install -Dm644 systemd/umbriel-switcher.service ~/.config/systemd/user/umbriel-switcher.service&#10;systemctl --user daemon-reload&#10;systemctl --user enable --now umbriel-switcher.service">Copy</button>
             </div>
-            <pre>install -Dm644 systemd/umbriel-switcher.service \
+
+            <div class="code-card">
+              <div class="code-head">
+                <span>Systemd Autostart</span>
+                <button class="copy-btn" data-copy="install -Dm644 systemd/umbriel-switcher.service ~/.config/systemd/user/umbriel-switcher.service&#10;systemctl --user daemon-reload&#10;systemctl --user enable --now umbriel-switcher.service">Copy</button>
+              </div>
+              <pre>install -Dm644 systemd/umbriel-switcher.service \
   ~/.config/systemd/user/umbriel-switcher.service
 systemctl --user daemon-reload
 systemctl --user enable --now umbriel-switcher.service</pre>
-          </div>
-
-          <div class="recipe-card">
-            <div class="recipe-head">
-              <span>Umbriel Backdrop Blur</span>
-              <button class="copy-btn" data-copy="[[layer_rule]]&#10;match.namespace = &quot;^umbriel-switcher$&quot;&#10;blur = true&#10;blur_ignore_alpha = 0.5&#10;dim_behind = 0.25">Copy</button>
             </div>
-            <pre><span class="c-muted"># ~/.config/umbriel/config.toml</span>
+
+            <div class="code-card">
+              <div class="code-head">
+                <span>Umbriel Backdrop Blur</span>
+                <button class="copy-btn" data-copy="[[layer_rule]]&#10;match.namespace = &quot;^umbriel-switcher$&quot;&#10;blur = true&#10;blur_ignore_alpha = 0.5&#10;dim_behind = 0.25">Copy</button>
+              </div>
+              <pre><span class="c-muted"># ~/.config/umbriel/config.toml</span>
 [[layer_rule]]
 match.namespace = "^umbriel-switcher$"
 blur = true
 blur_ignore_alpha = 0.5
 dim_behind = 0.25</pre>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Controls Table -->
-    <section class="paper-section" id="controls">
-      <div class="container">
-        <div class="section-head">
-          <div class="section-kicker">Reference</div>
-          <h2>Controls</h2>
-          <p>Customize hold delay, trigger key (<code>left_super</code>, <code>right_super</code>, <code>right_alt</code>), sort mode, and per-app keys in <code>~/.config/umbriel-switcher/config.toml</code>.</p>
+      <!-- Controls -->
+      <section class="block" id="controls">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">Reference</div>
+            <h2>Controls</h2>
+            <p>Customize hold delay, trigger key (<code>left_super</code>, <code>right_super</code>, <code>right_alt</code>), sort order, and per-app keys in <code>~/.config/umbriel-switcher/config.toml</code>.</p>
+          </div>
+
+          <div class="table-card">
+            <table>
+              <thead>
+                <tr>
+                  <th>Keystroke</th>
+                  <th>Behavior</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Hold <kbd>Super_L</kbd> (200 ms)</td>
+                  <td>Open switcher HUD (fast chords like Cmd+C/V/Space stay untouched)</td>
+                </tr>
+                <tr>
+                  <td>Tap, then hold <kbd>Super_L</kbd></td>
+                  <td>Open switcher HUD instantly (0 ms)</td>
+                </tr>
+                <tr>
+                  <td><kbd>A</kbd>–<kbd>Z</kbd> / <kbd>0</kbd>–<kbd>9</kbd></td>
+                  <td>Highlight matching app; press same letter again to cycle collisions</td>
+                </tr>
+                <tr>
+                  <td>Release <kbd>Super_L</kbd></td>
+                  <td>Focus selected window (or close cleanly if nothing selected)</td>
+                </tr>
+                <tr>
+                  <td><kbd>Enter</kbd> / Click</td>
+                  <td>Switch immediately and close HUD</td>
+                </tr>
+                <tr>
+                  <td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td>
+                  <td>Pass through to Umbriel if nothing selected yet; move selection once active</td>
+                </tr>
+                <tr>
+                  <td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td>
+                  <td>Step through every open window</td>
+                </tr>
+                <tr>
+                  <td><kbd>Esc</kbd> / <kbd>Backspace</kbd></td>
+                  <td>Cancel HUD / clear active letter selection</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
+      </section>
+    </main>
 
-        <div class="menu-table">
-          <table>
-            <thead>
-              <tr>
-                <th>Keystroke</th>
-                <th>Behavior</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Hold <kbd>Super_L</kbd> (200 ms)</td>
-                <td>Open switcher HUD (fast chords like Cmd+C/V/Space stay untouched)</td>
-              </tr>
-              <tr>
-                <td>Tap, then hold <kbd>Super_L</kbd></td>
-                <td>Open switcher HUD instantly (0 ms)</td>
-              </tr>
-              <tr>
-                <td><kbd>A</kbd>–<kbd>Z</kbd> / <kbd>0</kbd>–<kbd>9</kbd></td>
-                <td>Highlight matching app; press same letter again to cycle collisions</td>
-              </tr>
-              <tr>
-                <td>Release <kbd>Super_L</kbd></td>
-                <td>Focus selected window (or close cleanly if nothing selected)</td>
-              </tr>
-              <tr>
-                <td><kbd>Enter</kbd> / Click</td>
-                <td>Switch immediately and close HUD</td>
-              </tr>
-              <tr>
-                <td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td>
-                <td>Pass through to Umbriel if nothing selected yet; move selection once active</td>
-              </tr>
-              <tr>
-                <td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td>
-                <td>Step through every open window</td>
-              </tr>
-              <tr>
-                <td><kbd>Esc</kbd> / <kbd>Backspace</kbd></td>
-                <td>Cancel HUD / clear active letter selection</td>
-              </tr>
-            </tbody>
-          </table>
+    <footer>
+      <div class="container footer-inner">
+        <div class="footer-brand">umbriel-switcher · MIT License</div>
+        <div class="footer-links">
+          <a href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/litenull/umbriel-switcher/blob/main/config.example.toml" target="_blank" rel="noopener">Example Config</a>
+          <a href="https://github.com/noctalia-dev/umbriel" target="_blank" rel="noopener">Umbriel</a>
         </div>
       </div>
-    </section>
-  </main>
-
-  <footer class="rose-footer">
-    <div class="container footer-inner">
-      <div class="footer-brandline">UMBRIEL-SWITCHER &nbsp;·&nbsp; MIT LICENSE</div>
-      <div class="footer-links">
-        <a href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">GitHub Repo</a>
-        <a href="https://github.com/litenull/umbriel-switcher/blob/main/config.example.toml" target="_blank" rel="noopener">Example Config</a>
-        <a href="https://github.com/litenull/umbriel-switcher/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
-        <a href="https://github.com/noctalia-dev/umbriel" target="_blank" rel="noopener">Umbriel Compositor</a>
-      </div>
-    </div>
-  </footer>
+    </footer>
+  </div>
 
   <script>
     document.querySelectorAll(".copy-btn").forEach(btn => {
@@ -1053,7 +1090,6 @@ dim_behind = 0.25</pre>
       });
     });
 
-    // Tactile CRT & Channel knobs on the 1950s TV
     const tvScreen = document.getElementById("tv-screen");
     const dialCrt = document.getElementById("dial-crt");
     let crtOn = true;
