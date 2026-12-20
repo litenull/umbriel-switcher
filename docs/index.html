@@ -3,651 +3,900 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>umbriel-switcher — rcmd-style hold-CMD window switcher for Umbriel</title>
-  <meta name="description" content="An rcmd-style hold-CMD visual window switcher with live Wayland previews, first-letter jumping, collision cycling, and zero C dependencies for the Umbriel compositor." />
-  <meta name="theme-color" content="#0b0d14" />
+  <title>umbriel-switcher — The Joy of Good Switching</title>
+  <meta name="description" content="Umbriel's Finest rcmd-style hold-CMD visual window switcher with live Wayland previews, first-letter jumping & cycling, and zero C dependencies." />
+  <meta name="theme-color" content="#f4eee0" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="umbriel-switcher — Hold ⌘. Type a letter. Jump anywhere." />
-  <meta property="og:description" content="An rcmd-style hold-CMD visual window switcher with live Wayland previews for the Umbriel compositor. Pure Rust, zero C dependencies." />
+  <meta property="og:title" content="umbriel-switcher — The Joy of Good Switching" />
+  <meta property="og:description" content="Hold-triggered . . . letter-picked . . . zero-latency. An rcmd-style visual window switcher for Umbriel Wayland, fresh-packed in pure Rust." />
   <meta property="og:url" content="https://litenull.github.io/umbriel-switcher/" />
   <meta property="og:image" content="https://raw.githubusercontent.com/litenull/umbriel-switcher/main/demo.gif" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23161822'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%234c9aff' stroke-width='3'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%23ffffff'%3E%E2%8C%98%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e3157'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='none' stroke='%23efc64f' stroke-width='3'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia,serif' font-size='32' font-weight='700' fill='%23efc64f'%3E%E2%8C%98%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Josefin+Sans:ital,wght@0,400;0,600;0,700;1,600&family=Pacifico&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0b0d14;
-      --bg-elev: rgba(24, 26, 35, 0.82);
-      --bg-card: rgba(31, 34, 46, 0.78);
-      --border: rgba(255, 255, 255, 0.11);
-      --border-strong: rgba(255, 255, 255, 0.2);
-      --text: #f3f5fa;
-      --muted: #98a2b8;
-      --accent: #4c9aff;
-      --accent-soft: rgba(76, 154, 255, 0.18);
-      --accent-glow: rgba(76, 154, 255, 0.45);
-      --green: #4ade80;
-      --radius: 18px;
-      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --paper: #f3ede0;
+      --paper-warm: #eae1ce;
+      --paper-card: #faf5e8;
+      --lime: #d5dd88;
+      --lime-deep: #c5ce74;
+      --rose: #d99ca5;
+      --rose-light: #e7b8bf;
+      --navy: #1d3156;
+      --navy-dark: #13213c;
+      --gold: #f0c850;
+      --red: #c23b2a;
+      --red-dark: #98281b;
+      --peach: #df7d44;
+      --pine: #1a3822;
+      --ink: #23241f;
+      --ink-soft: #4e4e44;
+      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --display: "Josefin Sans", "Futura", "Century Gothic", sans-serif;
+      --script: "Pacifico", "Brush Script MT", cursive;
+      --serif: "Playfair Display", Georgia, serif;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     html { scroll-behavior: smooth; }
 
     body {
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
+      font-family: var(--display);
+      background-color: var(--paper);
+      color: var(--ink);
+      line-height: 1.55;
       overflow-x: hidden;
+      /* Subtle 1950s halftone paper grain */
       background-image:
-        radial-gradient(60% 45% at 18% 8%, rgba(59, 130, 246, 0.17), transparent 65%),
-        radial-gradient(50% 40% at 85% 12%, rgba(168, 85, 247, 0.14), transparent 65%),
-        radial-gradient(45% 35% at 50% 90%, rgba(20, 184, 166, 0.1), transparent 70%);
+        radial-gradient(rgba(30, 49, 87, 0.055) 1px, transparent 1px),
+        radial-gradient(rgba(194, 59, 42, 0.035) 1px, transparent 1px);
+      background-size: 16px 16px, 24px 24px;
+      background-position: 0 0, 8px 8px;
     }
 
     a { color: inherit; text-decoration: none; }
 
     .container {
-      width: min(1100px, calc(100% - 40px));
+      width: min(1080px, calc(100% - 40px));
       margin: 0 auto;
     }
 
-    /* Top Nav */
+    /* Vintage Magazine Header */
     header {
+      background: var(--paper);
+      border-bottom: 2px solid var(--navy);
       position: sticky;
       top: 0;
       z-index: 40;
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      background: rgba(11, 13, 20, 0.72);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      box-shadow: 0 3px 0 rgba(29, 49, 86, 0.12);
     }
 
     .nav-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 64px;
+      height: 68px;
     }
 
-    .brand {
-      display: flex;
+    .crest-brand {
+      display: inline-flex;
       align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 1rem;
-      letter-spacing: -0.02em;
+      gap: 12px;
     }
 
-    .brand-icon {
-      width: 30px;
-      height: 30px;
-      border-radius: 9px;
-      background: linear-gradient(135deg, rgba(76, 154, 255, 0.25), rgba(139, 92, 246, 0.25));
-      border: 1px solid rgba(96, 165, 250, 0.45);
-      display: grid;
-      place-items: center;
-      font-size: 0.95rem;
-      color: #fff;
+    .crest-badge {
+      background: var(--navy);
+      color: var(--gold);
+      border: 2px solid var(--gold);
+      outline: 2px solid var(--navy);
+      border-radius: 6px 6px 14px 14px;
+      padding: 4px 12px 5px;
+      font-family: var(--script);
+      font-size: 1.05rem;
+      line-height: 1.1;
+      letter-spacing: 0.01em;
+      transform: rotate(-2deg);
+      box-shadow: 2px 3px 0 rgba(29, 49, 86, 0.28);
+    }
+
+    .brand-sub {
+      font-weight: 700;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--navy);
     }
 
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 24px;
-      font-size: 0.9rem;
-      color: var(--muted);
+      gap: 22px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.11em;
+      color: var(--navy);
     }
 
-    .nav-links a:hover { color: var(--text); }
+    .nav-links a:hover { color: var(--red); }
 
     .btn-nav {
-      padding: 7px 14px;
-      border-radius: 9px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid var(--border);
-      color: var(--text) !important;
-      font-weight: 500;
-      transition: background 0.15s, border-color 0.15s;
+      background: var(--red);
+      color: var(--paper-card) !important;
+      padding: 8px 14px;
+      border-radius: 4px;
+      border: 2px solid var(--navy);
+      box-shadow: 3px 3px 0 var(--navy);
+      transition: transform 0.1s, box-shadow 0.1s;
     }
 
     .btn-nav:hover {
-      background: rgba(255, 255, 255, 0.14);
-      border-color: var(--border-strong);
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0 var(--navy);
     }
 
-    /* Hero */
-    .hero {
-      padding: 76px 0 48px;
+    /* Upper Magazine Illustration Stage */
+    .hero-stage {
+      padding: 42px 0 0;
+      position: relative;
+    }
+
+    .hero-top-grid {
+      display: grid;
+      grid-template-columns: 165px 1fr 165px;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    /* Left "Frozen Foods" style box from the original ad! */
+    .side-stamp {
+      background: var(--rose-light);
+      border: 2px solid var(--navy);
+      padding: 10px 8px;
+      text-align: center;
+      box-shadow: 4px 4px 0 rgba(29, 49, 86, 0.2);
+      transform: rotate(-2.5deg);
+    }
+
+    .side-stamp-script {
+      font-family: var(--script);
+      font-size: 0.92rem;
+      color: var(--navy);
+      margin-bottom: 6px;
+    }
+
+    .side-stamp-box {
+      background: var(--navy);
+      color: var(--paper-card);
+      border: 2px solid var(--gold);
+      padding: 8px 6px;
+      margin-bottom: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .side-stamp-box strong {
+      display: block;
+      font-size: 1.35rem;
+      color: var(--gold);
+      margin-bottom: 2px;
+    }
+
+    .side-stamp-foot {
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--navy);
+    }
+
+    /* Right vintage starburst price/speed seal */
+    .starburst {
+      width: 148px;
+      height: 148px;
+      margin: 0 auto;
+      position: relative;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      transform: rotate(6deg);
+    }
+
+    .starburst svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(3px 4px 0 rgba(29, 49, 86, 0.25));
+    }
+
+    .starburst-text {
+      position: relative;
+      z-index: 2;
+      color: var(--paper-card);
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .starburst-text span {
+      display: block;
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+
+    .starburst-text strong {
+      font-size: 1.4rem;
+      letter-spacing: -0.02em;
+    }
+
+    /* Center Vintage TV / Lithograph Demo Frame */
+    .demo-frame-wrap {
+      position: relative;
+      background: var(--paper-card);
+      border: 3px solid var(--navy);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 7px 7px 0 var(--navy);
+    }
+
+    .demo-frame-ribbon {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%) rotate(-1.5deg);
+      background: var(--navy);
+      color: var(--gold);
+      border: 2px solid var(--gold);
+      outline: 2px solid var(--navy);
+      border-radius: 4px 4px 12px 12px;
+      padding: 3px 18px 4px;
+      font-family: var(--script);
+      font-size: 1.05rem;
+      white-space: nowrap;
+      z-index: 3;
+    }
+
+    .demo-frame-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      border: 2px solid rgba(29, 49, 86, 0.25);
+      background: #141722;
+    }
+
+    /* Parade of Tilted Vintage Tin Cans (signature motif from the Stokely's ad!) */
+    .can-parade {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 14px;
+      margin: 22px auto -34px;
+      position: relative;
+      z-index: 10;
+      flex-wrap: wrap;
+    }
+
+    .tin-can {
+      width: 126px;
+      height: 148px;
+      border-radius: 16px / 11px;
+      background: linear-gradient(90deg, #dfd9c8 0%, #fbf7ec 24%, #ffffff 48%, #ebe4d3 80%, #cfc8b6 100%);
+      border: 2px solid var(--navy);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 8px 10px;
+      box-shadow: 4px 6px 0 rgba(29, 49, 86, 0.26);
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      user-select: none;
+    }
+
+    .tin-can::before {
+      content: "";
+      position: absolute;
+      top: -8px;
+      left: 3px;
+      right: 3px;
+      height: 15px;
+      border-radius: 50%;
+      background: linear-gradient(90deg, #b8bec7, #eef1f5, #a9b1bc);
+      border: 2px solid var(--navy);
+    }
+
+    .tin-can:nth-child(1) { transform: rotate(-10deg) translateY(8px); }
+    .tin-can:nth-child(2) { transform: rotate(-4deg) translateY(-2px); }
+    .tin-can:nth-child(3) { transform: rotate(5deg) translateY(4px); }
+    .tin-can:nth-child(4) { transform: rotate(-7deg) translateY(-4px); }
+    .tin-can:nth-child(5) { transform: rotate(8deg) translateY(2px); }
+    .tin-can:nth-child(6) { transform: rotate(12deg) translateY(10px); }
+
+    .tin-can:hover {
+      transform: translateY(-10px) rotate(0deg) scale(1.05) !important;
+      z-index: 20;
+      box-shadow: 6px 10px 0 rgba(29, 49, 86, 0.32);
+    }
+
+    .tin-can.selected {
+      transform: translateY(-14px) rotate(0deg) scale(1.08) !important;
+      z-index: 25;
+      border-color: var(--red);
+      box-shadow: 0 0 0 3px var(--gold), 6px 12px 0 var(--navy);
+    }
+
+    .tin-can.dimmed {
+      opacity: 0.42;
+      filter: saturate(0.5);
+    }
+
+    .can-crest {
+      background: var(--navy);
+      color: var(--gold);
+      border: 1.5px solid var(--gold);
+      border-radius: 4px 4px 10px 10px;
+      padding: 2px 9px;
+      font-family: var(--script);
+      font-size: 0.72rem;
+      line-height: 1.15;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+    }
+
+    .can-key-medallion {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 1.3rem;
+      color: #fff;
+      border: 2px solid var(--navy);
+      box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2);
+      position: relative;
+    }
+
+    .can-ws-dot {
+      position: absolute;
+      top: -4px;
+      right: -6px;
+      background: var(--paper-card);
+      color: var(--navy);
+      border: 1.5px solid var(--navy);
+      border-radius: 99px;
+      padding: 0 5px;
+      font-size: 0.58rem;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
+    .can-label {
+      font-weight: 700;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--red);
       text-align: center;
     }
 
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(76, 154, 255, 0.12);
-      border: 1px solid rgba(76, 154, 255, 0.32);
-      color: #93c5fd;
-      font-size: 0.82rem;
-      font-weight: 600;
+    /* SIGNATURE 1950s LIME / CHARTREUSE EDITORIAL BAND */
+    .lime-band {
+      background-color: var(--lime);
+      background-image: radial-gradient(rgba(26, 56, 34, 0.08) 1px, transparent 1px);
+      background-size: 10px 10px;
+      border-top: 2px solid var(--navy);
+      border-bottom: 2px solid var(--navy);
+      padding: 58px 0 42px;
+      position: relative;
+    }
+
+    .headline-row {
+      text-align: center;
       margin-bottom: 22px;
     }
 
-    .pill-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--green);
-      box-shadow: 0 0 8px rgba(74, 222, 128, 0.8);
+    h1.vintage-headline {
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: clamp(2.3rem, 5.6vw, 4.1rem);
+      color: var(--pine);
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+      margin-bottom: 14px;
     }
 
-    h1 {
-      font-size: clamp(2.4rem, 5.5vw, 4.1rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      line-height: 1.07;
-      margin-bottom: 20px;
-      background: linear-gradient(180deg, #ffffff 25%, #a5b4cf 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    .tracked-tagline {
+      font-weight: 700;
+      font-size: clamp(0.88rem, 1.8vw, 1.08rem);
+      letter-spacing: 0.16em;
+      color: var(--ink);
+      margin-bottom: 14px;
     }
 
-    .hero-sub {
-      max-width: 660px;
-      margin: 0 auto 32px;
-      font-size: 1.12rem;
-      color: var(--muted);
+    .editorial-copy {
+      max-width: 760px;
+      margin: 0 auto 28px;
+      font-size: 1.04rem;
+      font-weight: 600;
+      color: #263222;
+      line-height: 1.65;
     }
 
-    .hero-sub strong { color: #e2e8f0; font-weight: 600; }
+    .editorial-copy em {
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 700;
+    }
 
     .cta-row {
       display: flex;
       justify-content: center;
       flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 46px;
+      gap: 14px;
     }
 
     .btn {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 12px 22px;
-      border-radius: 12px;
-      font-weight: 600;
-      font-size: 0.95rem;
-      transition: transform 0.14s, background 0.14s, border-color 0.14s, box-shadow 0.14s;
+      padding: 12px 24px;
+      border-radius: 6px;
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 0.92rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 2px solid var(--navy);
       cursor: pointer;
-      border: 1px solid transparent;
+      transition: transform 0.12s, box-shadow 0.12s;
     }
 
-    .btn-primary {
-      background: var(--accent);
-      color: #08101e;
-      box-shadow: 0 8px 28px rgba(76, 154, 255, 0.34);
+    .btn-red {
+      background: var(--red);
+      color: var(--paper-card);
+      box-shadow: 4px 4px 0 var(--navy);
     }
 
-    .btn-primary:hover {
-      background: #66a9ff;
-      transform: translateY(-1px);
+    .btn-red:hover {
+      background: #d24432;
+      transform: translate(-1px, -1px);
+      box-shadow: 5px 5px 0 var(--navy);
     }
 
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.06);
-      border-color: var(--border);
-      color: var(--text);
+    .btn-cream {
+      background: var(--paper-card);
+      color: var(--navy);
+      box-shadow: 4px 4px 0 var(--navy);
     }
 
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.12);
-      border-color: var(--border-strong);
-      transform: translateY(-1px);
+    .btn-cream:hover {
+      background: #fffdf6;
+      transform: translate(-1px, -1px);
+      box-shadow: 5px 5px 0 var(--navy);
     }
 
-    /* Demo frame */
-    .demo-frame {
-      position: relative;
-      border-radius: 20px;
-      padding: 10px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65), 0 0 60px rgba(76, 154, 255, 0.12);
-    }
-
-    .demo-frame img {
-      display: block;
-      width: 100%;
-      height: auto;
-      border-radius: 12px;
-      background: #10131e;
-    }
-
-    /* Sections */
-    section {
-      padding: 68px 0;
-    }
-
-    .section-head {
-      text-align: center;
-      margin-bottom: 40px;
-    }
-
-    .section-head h2 {
-      font-size: clamp(1.65rem, 3.2vw, 2.3rem);
-      font-weight: 750;
-      letter-spacing: -0.03em;
-      margin-bottom: 10px;
-    }
-
-    .section-head p {
-      color: var(--muted);
-      max-width: 600px;
-      margin: 0 auto;
-    }
-
-    /* Interactive Playground */
-    .playground {
-      background: rgba(21, 22, 29, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 22px;
-      padding: 22px;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
-    }
-
-    .pg-header {
+    /* Interactive Switcher Bar inside Lime Band */
+    .can-controls {
+      margin: 28px auto 0;
+      max-width: 820px;
+      background: var(--paper-card);
+      border: 2px solid var(--navy);
+      border-radius: 10px;
+      padding: 14px 18px;
+      box-shadow: 4px 4px 0 rgba(29, 49, 86, 0.25);
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 12px;
-      margin-bottom: 16px;
     }
 
-    .pg-title {
-      font-weight: 600;
-      font-size: 0.95rem;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .pg-status {
-      font-size: 0.82rem;
-      font-weight: 600;
-      padding: 4px 12px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      color: #cbd5e1;
-      transition: background 0.15s, color 0.15s;
-    }
-
-    .pg-status.active {
-      background: rgba(76, 154, 255, 0.22);
-      color: #93c5fd;
-    }
-
-    .pg-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-    }
-
-    .pg-card {
-      position: relative;
-      background: rgba(33, 35, 44, 0.92);
-      border: 1.5px solid rgba(255, 255, 255, 0.1);
-      border-radius: 13px;
-      padding: 8px;
-      cursor: pointer;
-      transition: border-color 0.15s, background 0.15s, opacity 0.15s, transform 0.12s;
-      user-select: none;
-    }
-
-    .pg-card:hover {
-      border-color: rgba(255, 255, 255, 0.26);
-      transform: translateY(-1px);
-    }
-
-    .pg-card.dimmed { opacity: 0.34; }
-
-    .pg-card.matched {
-      border-color: rgba(96, 165, 250, 0.55);
-    }
-
-    .pg-card.selected {
-      background: rgba(46, 65, 98, 0.92);
-      border-color: #60a5fa;
-      box-shadow: 0 0 0 1px #60a5fa, 0 10px 26px rgba(76, 154, 255, 0.25);
-    }
-
-    .pg-thumb {
-      position: relative;
-      height: 110px;
-      border-radius: 8px;
-      overflow: hidden;
-      background: #11131a;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      gap: 5px;
-    }
-
-    .pg-bar {
-      height: 7px;
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.12);
-    }
-
-    .pg-key {
-      position: absolute;
-      top: 7px;
-      left: 7px;
-      min-width: 26px;
-      height: 26px;
-      padding: 0 8px;
-      border-radius: 7px;
-      background: rgba(16, 18, 24, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 0.8rem;
-      color: #f8fafc;
-    }
-
-    .pg-card.matched .pg-key,
-    .pg-card.selected .pg-key {
-      background: #4c9aff;
-      border-color: #bfdbfe;
-      color: #08101e;
-    }
-
-    .pg-ws {
-      position: absolute;
-      top: 7px;
-      right: 7px;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: rgba(16, 18, 24, 0.85);
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: #cbd5e1;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .pg-active-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--green);
-    }
-
-    .pg-meta {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 8px 4px 2px;
-    }
-
-    .pg-app-icon {
-      width: 26px;
-      height: 26px;
-      border-radius: 7px;
-      display: grid;
-      place-items: center;
-      font-weight: 700;
-      font-size: 0.8rem;
-      color: #fff;
-      flex-shrink: 0;
-    }
-
-    .pg-name {
-      font-weight: 600;
-      font-size: 0.88rem;
-      line-height: 1.25;
-    }
-
-    .pg-name span { color: #60a5fa; font-weight: 700; }
-
-    .pg-sub {
-      font-size: 0.76rem;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .pg-controls {
-      margin-top: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      font-size: 0.82rem;
-      color: var(--muted);
-    }
-
-    .pg-keys {
+    .kbd-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 7px;
+      align-items: center;
     }
 
     .kbd-btn {
       font-family: var(--mono);
       font-size: 0.78rem;
       font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 7px;
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 5px;
+      background: var(--paper);
+      border: 2px solid var(--navy);
+      color: var(--navy);
+      box-shadow: 2px 2px 0 var(--navy);
       cursor: pointer;
-      transition: background 0.12s, border-color 0.12s;
+      transition: background 0.1s, transform 0.1s;
     }
 
     .kbd-btn:hover {
-      background: rgba(76, 154, 255, 0.22);
-      border-color: rgba(96, 165, 250, 0.6);
+      background: var(--gold);
+      transform: translate(-1px, -1px);
     }
 
-    /* Features Bento */
+    .kbd-btn.active {
+      background: var(--red);
+      color: #fff;
+    }
+
+    .sim-status {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--pine);
+    }
+
+    /* Sections on Cream Paper */
+    section.paper-section {
+      padding: 62px 0;
+    }
+
+    .section-head {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    .section-kicker {
+      font-family: var(--script);
+      font-size: 1.35rem;
+      color: var(--red);
+      margin-bottom: 4px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(1.8rem, 3.6vw, 2.6rem);
+      font-weight: 700;
+      color: var(--pine);
+      letter-spacing: -0.01em;
+      margin-bottom: 8px;
+    }
+
+    .section-head p {
+      max-width: 640px;
+      margin: 0 auto;
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+
+    /* Retro Feature Cards */
     .features-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
+      gap: 18px;
     }
 
     .feature-card {
-      background: var(--bg-elev);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 24px;
-      transition: border-color 0.15s, transform 0.15s;
+      background: var(--paper-card);
+      border: 2px solid var(--navy);
+      border-radius: 10px;
+      padding: 22px 20px;
+      box-shadow: 5px 5px 0 var(--navy);
+      position: relative;
+      transition: transform 0.14s;
     }
 
     .feature-card:hover {
-      border-color: rgba(96, 165, 250, 0.35);
-      transform: translateY(-2px);
+      transform: translate(-2px, -2px);
     }
 
-    .feature-badge {
+    .feature-num {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 38px;
-      height: 38px;
-      border-radius: 11px;
-      background: var(--accent-soft);
-      border: 1px solid rgba(76, 154, 255, 0.3);
-      color: #93c5fd;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: var(--gold);
+      border: 2px solid var(--gold);
+      outline: 2px solid var(--navy);
       font-weight: 700;
-      font-size: 1.05rem;
+      font-size: 1rem;
       margin-bottom: 14px;
     }
 
     .feature-card h3 {
-      font-size: 1.02rem;
-      font-weight: 650;
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--navy);
       margin-bottom: 8px;
-      letter-spacing: -0.01em;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
     }
 
     .feature-card p {
-      font-size: 0.9rem;
-      color: var(--muted);
+      font-size: 0.93rem;
+      font-weight: 600;
+      color: var(--ink-soft);
     }
 
-    /* Install & Code blocks */
+    .feature-card code {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      background: var(--paper-warm);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--navy);
+    }
+
+    /* Vintage Recipe / Order Cards for Install */
+    .install-section {
+      background: var(--paper-warm);
+      border-top: 2px dashed var(--navy);
+      border-bottom: 2px dashed var(--navy);
+      padding: 62px 0;
+    }
+
     .install-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
+      gap: 20px;
     }
 
-    .code-panel {
-      background: rgba(17, 19, 27, 0.92);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
+    .recipe-card {
+      background: var(--paper-card);
+      border: 2px solid var(--navy);
+      border-radius: 10px;
       overflow: hidden;
+      box-shadow: 5px 5px 0 rgba(29, 49, 86, 0.28);
     }
 
-    .code-head {
+    .recipe-head {
+      background: var(--navy);
+      color: var(--gold);
+      padding: 11px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 16px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: #cbd5e1;
+      font-weight: 700;
+      font-size: 0.86rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
     }
 
     .copy-btn {
-      font-family: inherit;
-      font-size: 0.76rem;
-      font-weight: 600;
+      font-family: var(--display);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
       padding: 4px 10px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #cbd5e1;
+      border-radius: 4px;
+      background: var(--gold);
+      color: var(--navy-dark);
+      border: 1.5px solid var(--paper-card);
       cursor: pointer;
     }
 
-    .copy-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+    .copy-btn:hover { background: #ffe07d; }
 
-    pre {
+    .recipe-card pre {
       padding: 16px;
       overflow-x: auto;
       font-family: var(--mono);
-      font-size: 0.83rem;
+      font-size: 0.8rem;
       line-height: 1.65;
-      color: #dbeafe;
+      color: var(--navy-dark);
+      background: repeating-linear-gradient(
+        180deg,
+        transparent 0px,
+        transparent 25px,
+        rgba(29, 49, 86, 0.05) 26px
+      );
     }
 
-    .c-muted { color: #7e8aa6; }
+    .c-muted { color: #7a7364; }
 
-    /* Controls Table */
-    .table-wrap {
-      background: var(--bg-elev);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
+    /* Controls Cheatsheet Table */
+    .menu-table {
+      background: var(--paper-card);
+      border: 2px solid var(--navy);
+      border-radius: 10px;
       overflow: hidden;
+      box-shadow: 6px 6px 0 var(--navy);
     }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.92rem;
+      font-size: 0.94rem;
     }
 
     th, td {
       text-align: left;
       padding: 13px 18px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      border-bottom: 1.5px dashed rgba(29, 49, 86, 0.25);
     }
 
     tr:last-child td { border-bottom: none; }
 
     th {
+      background: var(--lime);
+      color: var(--pine);
       font-size: 0.78rem;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 2px solid var(--navy);
     }
+
+    td { font-weight: 600; color: var(--ink); }
 
     kbd {
       font-family: var(--mono);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
+      font-weight: 600;
       padding: 2px 7px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.09);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      color: #f8fafc;
+      border-radius: 4px;
+      background: var(--paper);
+      border: 1.5px solid var(--navy);
+      box-shadow: 1px 2px 0 var(--navy);
+      color: var(--navy);
     }
 
-    /* Footer */
-    footer {
-      padding: 40px 0 56px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      color: var(--muted);
-      font-size: 0.88rem;
+    /* SIGNATURE 1950s DUSTY-ROSE FOOTER BAND (echoing the Stokely-Van Camp strip!) */
+    footer.rose-footer {
+      background: var(--rose);
+      border-top: 2px solid var(--navy);
+      padding: 28px 0 32px;
+      position: relative;
+      overflow: visible;
     }
 
     .footer-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 20px;
       flex-wrap: wrap;
-      gap: 12px;
+    }
+
+    .footer-copy {
+      flex: 1;
+      min-width: 260px;
+    }
+
+    .footer-show {
+      font-size: 0.85rem;
+      font-weight: 700;
+      font-style: italic;
+      font-family: var(--serif);
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+
+    .footer-brandline {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--navy-dark);
+    }
+
+    .footer-brandline em {
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 600;
+      letter-spacing: 0;
     }
 
     .footer-links {
+      margin-top: 10px;
       display: flex;
-      gap: 20px;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--navy);
     }
 
-    .footer-links a:hover { color: var(--text); }
+    .footer-links a:hover { color: var(--red-dark); text-decoration: underline; }
 
-    @media (max-width: 860px) {
-      .features-grid, .pg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* Van Camp's-inspired Rust Tin Can in Bottom Right! */
+    .rust-can {
+      width: 112px;
+      height: 136px;
+      margin-top: -54px;
+      border-radius: 14px / 10px;
+      background: linear-gradient(90deg, #98281b 0%, #c83f2e 30%, #dc4d3b 52%, #a82e20 85%, #7e1f14 100%);
+      border: 2.5px solid var(--navy);
+      box-shadow: 5px 6px 0 rgba(29, 49, 86, 0.32);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px 8px 8px;
+      color: var(--gold);
+      transform: rotate(3deg);
+      flex-shrink: 0;
+    }
+
+    .rust-can::before {
+      content: "";
+      position: absolute;
+      top: -8px;
+      left: 3px;
+      right: 3px;
+      height: 14px;
+      border-radius: 50%;
+      background: linear-gradient(90deg, #b8bec7, #f4f6f9, #9ea7b3);
+      border: 2px solid var(--navy);
+    }
+
+    .rust-can-script {
+      font-family: var(--script);
+      font-size: 0.96rem;
+      color: #fff6d8;
+      line-height: 1.1;
+    }
+
+    .rust-can-sub {
+      font-size: 0.56rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin: 4px 0 2px;
+    }
+
+    .rust-can-big {
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1.05;
+      color: var(--gold);
+      letter-spacing: 0.04em;
+    }
+
+    .rust-can-foot {
+      margin-top: 6px;
+      font-size: 0.5rem;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #fde8c8;
+      border-top: 1px solid rgba(240, 200, 80, 0.5);
+      padding-top: 4px;
+    }
+
+    @media (max-width: 920px) {
+      .hero-top-grid { grid-template-columns: 1fr; }
+      .side-stamp, .starburst { display: none; }
+      .features-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .install-grid { grid-template-columns: 1fr; }
     }
 
-    @media (max-width: 580px) {
-      .features-grid, .pg-grid { grid-template-columns: 1fr; }
+    @media (max-width: 600px) {
+      .features-grid { grid-template-columns: 1fr; }
       .nav-links a:not(.btn-nav) { display: none; }
+      .tin-can { width: 102px; height: 126px; }
+      .rust-can { margin-top: 8px; }
     }
   </style>
 </head>
 <body>
   <header>
     <div class="container nav-inner">
-      <a href="#" class="brand">
-        <span class="brand-icon">⌘</span>
-        <span>umbriel-switcher</span>
+      <a href="#" class="crest-brand">
+        <span class="crest-badge">Umbriel's Finest</span>
+        <span class="brand-sub">Window Switcher</span>
       </a>
       <nav class="nav-links">
-        <a href="#try">Interactive Demo</a>
+        <a href="#parade">Try It</a>
         <a href="#features">Features</a>
-        <a href="#install">Install</a>
+        <a href="#install">Recipes</a>
         <a href="#controls">Controls</a>
         <a class="btn-nav" href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">GitHub ↗</a>
       </nav>
@@ -655,140 +904,166 @@
   </header>
 
   <main>
-    <section class="hero">
+    <!-- Top Cream Paper Magazine Illustration Zone -->
+    <section class="hero-stage">
       <div class="container">
-        <div class="pill">
-          <span class="pill-dot"></span>
-          Native Rust · Wayland Layer-Shell · Zero C Dependencies
-        </div>
-        <h1>Hold ⌘. Type a letter.<br />Jump to any window.</h1>
-        <p class="hero-sub">
-          An <strong>rcmd-style visual window switcher</strong> with live Wayland previews for the
-          <a href="https://github.com/noctalia-dev/umbriel" target="_blank" rel="noopener" style="color:#93c5fd;text-decoration:underline;text-underline-offset:3px;">Umbriel</a>
-          compositor. Instant first-letter jumping, repeat-key collision cycling, and smart chord coexistence.
-        </p>
-        <div class="cta-row">
-          <a class="btn btn-primary" href="#install">Install Now</a>
-          <a class="btn btn-secondary" href="#try">Try Interactive Simulator</a>
-          <a class="btn btn-secondary" href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">View on GitHub</a>
-        </div>
-
-        <div class="demo-frame">
-          <img
-            src="demo.gif"
-            onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/litenull/umbriel-switcher/main/demo.gif';"
-            alt="umbriel-switcher animated demo showing hold-CMD live previews and cycling Slack and Spotify with the S key"
-          />
-        </div>
-      </div>
-    </section>
-
-    <section id="try">
-      <div class="container">
-        <div class="section-head">
-          <h2>Try the first-letter workflow right here</h2>
-          <p>Press <kbd>B</kbd>, <kbd>C</kbd>, <kbd>F</kbd>, <kbd>S</kbd> (twice to cycle!), or <kbd>T</kbd> on your keyboard — or click the keys below.</p>
-        </div>
-
-        <div class="playground" id="playground">
-          <div class="pg-header">
-            <div class="pg-title">⌘ &nbsp;Window Switcher</div>
-            <div class="pg-status" id="pg-status">6 windows</div>
-          </div>
-          <div class="pg-grid" id="pg-grid"></div>
-          <div class="pg-controls">
-            <div class="pg-keys">
-              <button class="kbd-btn" data-key="B">B</button>
-              <button class="kbd-btn" data-key="C">C</button>
-              <button class="kbd-btn" data-key="F">F</button>
-              <button class="kbd-btn" data-key="S">S (cycle 1/2 → 2/2)</button>
-              <button class="kbd-btn" data-key="T">T</button>
-              <button class="kbd-btn" data-key="ENTER">Release ⌘ (Switch)</button>
-              <button class="kbd-btn" data-key="ESC">Esc</button>
+        <div class="hero-top-grid">
+          <!-- Left "Frozen Foods" stamp homage -->
+          <div class="side-stamp">
+            <div class="side-stamp-script">Umbriel's Finest</div>
+            <div class="side-stamp-box">
+              <strong>0 ms</strong>
+              Tap + Hold<br />Instant Bounce
             </div>
-            <span id="pg-hint">Active window: Terminal (W1)</span>
+            <div class="side-stamp-foot">ZERO C DEPS</div>
           </div>
+
+          <!-- Center live demo GIF framed like a 1950s print showcase -->
+          <div class="demo-frame-wrap">
+            <div class="demo-frame-ribbon">Live Preview Showcase</div>
+            <img
+              src="demo.gif"
+              onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/litenull/umbriel-switcher/main/demo.gif';"
+              alt="umbriel-switcher animated demo showing hold-CMD live previews and cycling Slack and Spotify with the S key"
+            />
+          </div>
+
+          <!-- Right starburst seal -->
+          <div class="starburst">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <polygon
+                fill="#c23b2a"
+                stroke="#1d3156"
+                stroke-width="2.5"
+                points="60,4 70,18 87,10 89,27 107,28 101,44 117,54 104,66 113,82 96,87 97,105 80,101 73,117 60,106 47,117 40,101 23,105 24,87 7,82 16,66 3,54 19,44 13,28 31,27 33,10 50,18"
+              />
+            </svg>
+            <div class="starburst-text">
+              <span>Fresh-Packed</span>
+              <strong>18 MB</strong>
+              <span>Pure Rust!</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Parade of 6 Interactive Tilted Vintage App Cans (overlaps the lime band just like the Stokely's cans!) -->
+        <div class="can-parade" id="parade" aria-label="Interactive window switcher cans"></div>
+      </div>
+    </section>
+
+    <!-- SIGNATURE 1950s LIME / CHARTREUSE EDITORIAL BAND -->
+    <section class="lime-band">
+      <div class="container">
+        <div class="headline-row">
+          <h1 class="vintage-headline">The joy of good switching</h1>
+          <div class="tracked-tagline">Hold-triggered . . . letter-picked . . . zero-latency</div>
+          <p class="editorial-copy">
+            —Umbriel's Finest Window Switcher. Hold <strong>⌘ Super</strong> to see live Wayland previews of all your open windows across every workspace, then tap the first letter of any app to jump right in . . . <em>or tap again to cycle matches!</em>
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-red" href="#install">Get It Fresh Now</a>
+            <a class="btn btn-cream" href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">View Source on GitHub</a>
+          </div>
+        </div>
+
+        <!-- Interactive Simulator Controls right under the can parade -->
+        <div class="can-controls">
+          <div class="kbd-row">
+            <button class="kbd-btn" data-key="B">B</button>
+            <button class="kbd-btn" data-key="C">C</button>
+            <button class="kbd-btn" data-key="F">F</button>
+            <button class="kbd-btn" data-key="S">S (cycle 1/2 → 2/2)</button>
+            <button class="kbd-btn" data-key="T">T</button>
+            <button class="kbd-btn" data-key="ENTER">Release ⌘</button>
+            <button class="kbd-btn" data-key="ESC">Esc</button>
+          </div>
+          <div class="sim-status" id="sim-status">Active: Terminal (W1) — Press B, C, F, S, or T!</div>
         </div>
       </div>
     </section>
 
-    <section id="features">
+    <!-- Features Section on Cream Paper -->
+    <section class="paper-section" id="features">
       <div class="container">
         <div class="section-head">
-          <h2>Built for muscle memory</h2>
-          <p>Zero bloat, sub-millisecond input handling, and thoughtful ergonomics so it never fights your existing window manager binds.</p>
+          <div class="section-kicker">Six Wholesome Features</div>
+          <h2>Every switch a picnic . . . no work at all</h2>
+          <p>Thoughtfully crafted for the Umbriel Wayland compositor so muscle memory takes over without ever clashing with your existing shortcuts.</p>
         </div>
 
         <div class="features-grid">
           <div class="feature-card">
-            <div class="feature-badge">S</div>
-            <h3>First-Letter Jumping &amp; Cycling</h3>
-            <p>Press the first letter of any app name to highlight it. Press the same letter again to cycle through collisions (e.g. Slack 1/2 → Spotify 2/2) while skipping the already-active window first.</p>
+            <div class="feature-num">S</div>
+            <h3>First-Letter Cycling</h3>
+            <p>Press the first letter of any app name to highlight it. Press the same letter again to cycle collisions (like Slack 1/2 → Spotify 2/2), skipping your current window first.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-badge">⌘</div>
+            <div class="feature-num">⌘</div>
             <h3>Hold or Tap-Then-Hold</h3>
-            <p>Hold Left Super (200 ms) so quick chords like Cmd+C, Cmd+V, Cmd+Space, and Cmd+Wheel stay untouched — or tap-then-hold Super for an instant 0 ms bounce.</p>
+            <p>A 200 ms hold keeps quick chords (<code>Cmd+C</code>, <code>Cmd+V</code>, <code>Cmd+Space</code>, <code>Cmd+Wheel</code>) untouched — or tap-then-hold Super for an instant 0 ms bounce.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-badge">⇄</div>
-            <h3>Smart Arrow Pass-Through</h3>
-            <p>Press any Arrow or Shift+Arrow while the HUD is open before selecting a card and it immediately cancels, resets the submap, and runs Umbriel's native window focus or move action.</p>
+            <div class="feature-num">⇄</div>
+            <h3>Arrow Pass-Through</h3>
+            <p>Press any Arrow or Shift+Arrow while the HUD is open before choosing a window and it immediately cancels and runs Umbriel's native focus or move action.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-badge">▣</div>
-            <h3>Live Cross-Workspace Previews</h3>
-            <p>Captures live window thumbnails across every workspace via Wayland <code>ext-image-copy-capture</code> and <code>ext-foreign-toplevel-list</code>, cached for instant pop-in and refreshed live.</p>
+            <div class="feature-num">▣</div>
+            <h3>Live Window Previews</h3>
+            <p>Captures crisp thumbnails across every workspace via Wayland <code>ext-image-copy-capture</code>, cached for instant pop-in and refreshed asynchronously.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-badge">⛨</div>
-            <h3>Safe Shortcut Suppression</h3>
-            <p>Enters a temporary empty Umbriel submap + <code>zwp_keyboard_shortcuts_inhibit_manager_v1</code> while open so Mod+Q or Mod+C never fire accidentally, always cleaned up on exit or panic.</p>
+            <div class="feature-num">⛨</div>
+            <h3>Safe Bind Suppression</h3>
+            <p>Uses a temporary empty Umbriel submap and <code>zwp_keyboard_shortcuts_inhibit_manager_v1</code> while open so <code>Mod+Q</code> never fires accidentally — always reset on exit.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-badge">🦀</div>
+            <div class="feature-num">★</div>
             <h3>Pure Rust, Zero C Deps</h3>
-            <p>Built on pure-Rust <code>wayland-client</code>, <code>tiny-skia</code>, <code>cosmic-text</code>, and <code>resvg</code>. ~18 MB RAM, HiDPI Retina rendering, XKB layout support, <code>keyd</code> support, and USB hotplug.</p>
+            <p>Built on pure-Rust <code>wayland-client</code>, <code>tiny-skia</code>, <code>cosmic-text</code>, and <code>resvg</code>. HiDPI Retina sharp, XKB layout-aware, <code>keyd</code>-ready, and USB hotplug safe.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="install">
+    <!-- Install "Kitchen Recipe Cards" -->
+    <section class="install-section" id="install">
       <div class="container">
         <div class="section-head">
-          <h2>Install in seconds</h2>
-          <p>Works on NixOS, Arch, Fedora, Debian, or any Linux distro running Umbriel 1.0+. Add your user to the <code>input</code> group first.</p>
+          <div class="section-kicker">Ready to Heat . . . Run . . . Enjoy</div>
+          <h2>Quick-Prep Installation Recipes</h2>
+          <p>Works on NixOS, Arch, Fedora, Debian, or any Linux distro running Umbriel 1.0+. Just make sure your user is in the <code>input</code> group.</p>
         </div>
 
         <div class="install-grid">
-          <div class="code-panel">
-            <div class="code-head">
-              <span>Cargo (from source)</span>
+          <div class="recipe-card">
+            <div class="recipe-head">
+              <span>Recipe 1 · Build with Cargo</span>
               <button class="copy-btn" data-copy="git clone https://github.com/litenull/umbriel-switcher.git&#10;cd umbriel-switcher&#10;cargo build --release&#10;install -Dm755 target/release/umbriel-switcher ~/.local/bin/umbriel-switcher">Copy</button>
             </div>
-            <pre><span class="c-muted"># No C system libraries required</span>
+            <pre><span class="c-muted"># Zero C system libraries needed</span>
 git clone https://github.com/litenull/umbriel-switcher.git
 cd umbriel-switcher
 cargo build --release
-install -Dm755 target/release/umbriel-switcher ~/.local/bin/umbriel-switcher</pre>
+install -Dm755 target/release/umbriel-switcher \
+  ~/.local/bin/umbriel-switcher</pre>
           </div>
 
-          <div class="code-panel">
-            <div class="code-head">
-              <span>Nix Flake</span>
+          <div class="recipe-card">
+            <div class="recipe-head">
+              <span>Recipe 2 · Nix Flake</span>
               <button class="copy-btn" data-copy="nix run github:litenull/umbriel-switcher">Copy</button>
             </div>
-            <pre><span class="c-muted"># Run directly or add as a flake input</span>
+            <pre><span class="c-muted"># Serve hot directly from GitHub</span>
 nix run github:litenull/umbriel-switcher
 
-<span class="c-muted"># Or build locally</span>
+<span class="c-muted"># Or pack a local binary</span>
 nix build github:litenull/umbriel-switcher</pre>
           </div>
 
-          <div class="code-panel">
-            <div class="code-head">
-              <span>Systemd User Autostart</span>
+          <div class="recipe-card">
+            <div class="recipe-head">
+              <span>Recipe 3 · Systemd User Autostart</span>
               <button class="copy-btn" data-copy="install -Dm644 systemd/umbriel-switcher.service ~/.config/systemd/user/umbriel-switcher.service&#10;systemctl --user daemon-reload&#10;systemctl --user enable --now umbriel-switcher.service">Copy</button>
             </div>
             <pre>install -Dm644 systemd/umbriel-switcher.service \
@@ -797,12 +1072,13 @@ systemctl --user daemon-reload
 systemctl --user enable --now umbriel-switcher.service</pre>
           </div>
 
-          <div class="code-panel">
-            <div class="code-head">
-              <span>Umbriel Backdrop Blur (~/.config/umbriel/config.toml)</span>
+          <div class="recipe-card">
+            <div class="recipe-head">
+              <span>Recipe 4 · Umbriel Backdrop Blur</span>
               <button class="copy-btn" data-copy="[[layer_rule]]&#10;match.namespace = &quot;^umbriel-switcher$&quot;&#10;blur = true&#10;blur_ignore_alpha = 0.5&#10;dim_behind = 0.25">Copy</button>
             </div>
-            <pre>[[layer_rule]]
+            <pre><span class="c-muted"># Add to ~/.config/umbriel/config.toml</span>
+[[layer_rule]]
 match.namespace = "^umbriel-switcher$"
 blur = true
 blur_ignore_alpha = 0.5
@@ -812,25 +1088,27 @@ dim_behind = 0.25</pre>
       </div>
     </section>
 
-    <section id="controls">
+    <!-- Controls Menu Table -->
+    <section class="paper-section" id="controls">
       <div class="container">
         <div class="section-head">
-          <h2>Controls at a glance</h2>
-          <p>Configurable in <code>~/.config/umbriel-switcher/config.toml</code> — including Right Super / Right Alt classic rcmd mode.</p>
+          <div class="section-kicker">At Your Grocer . . . Er, Keyboard</div>
+          <h2>Menu of Controls</h2>
+          <p>Tune hold delay, trigger key (<code>left_super</code>, <code>right_super</code>, <code>right_alt</code>), sort mode, and per-app keys in <code>~/.config/umbriel-switcher/config.toml</code>.</p>
         </div>
 
-        <div class="table-wrap">
+        <div class="menu-table">
           <table>
             <thead>
               <tr>
-                <th>Input</th>
-                <th>Action</th>
+                <th>Keystroke</th>
+                <th>What It Does</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td>Hold <kbd>Super_L</kbd> (200 ms)</td>
-                <td>Open switcher HUD (fast chords like Cmd+C/V/Space cancel hold)</td>
+                <td>Open switcher HUD (fast chords like Cmd+C/V/Space stay untouched)</td>
               </tr>
               <tr>
                 <td>Tap, then hold <kbd>Super_L</kbd></td>
@@ -838,27 +1116,27 @@ dim_behind = 0.25</pre>
               </tr>
               <tr>
                 <td><kbd>A</kbd>–<kbd>Z</kbd> / <kbd>0</kbd>–<kbd>9</kbd></td>
-                <td>Jump to matching app; press again to cycle multiple matches</td>
+                <td>Highlight matching app; press same letter again to cycle collisions</td>
               </tr>
               <tr>
                 <td>Release <kbd>Super_L</kbd></td>
                 <td>Focus selected window (or close cleanly if nothing selected)</td>
               </tr>
               <tr>
-                <td><kbd>Enter</kbd> / Click card</td>
-                <td>Switch immediately and dismiss HUD</td>
+                <td><kbd>Enter</kbd> / Click</td>
+                <td>Switch immediately and close HUD</td>
               </tr>
               <tr>
                 <td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td>
-                <td>Pass through to Umbriel if nothing selected yet; move grid selection once active</td>
+                <td>Pass through to Umbriel if nothing selected yet; move selection once active</td>
               </tr>
               <tr>
                 <td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td>
-                <td>Step forward / backward across all windows</td>
+                <td>Step through every open window</td>
               </tr>
               <tr>
                 <td><kbd>Esc</kbd> / <kbd>Backspace</kbd></td>
-                <td>Cancel HUD / clear current letter selection</td>
+                <td>Cancel HUD / clear active letter selection</td>
               </tr>
             </tbody>
           </table>
@@ -867,37 +1145,50 @@ dim_behind = 0.25</pre>
     </section>
   </main>
 
-  <footer>
+  <!-- SIGNATURE 1950s DUSTY-ROSE FOOTER STRIP + VAN CAMP'S-STYLE RUST CAN -->
+  <footer class="rose-footer">
     <div class="container footer-inner">
-      <span>umbriel-switcher · MIT License</span>
-      <div class="footer-links">
-        <a href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">Repository</a>
-        <a href="https://github.com/litenull/umbriel-switcher/blob/main/config.example.toml" target="_blank" rel="noopener">Example Config</a>
-        <a href="https://github.com/noctalia-dev/umbriel" target="_blank" rel="noopener">Umbriel Compositor</a>
+      <div class="footer-copy">
+        <div class="footer-show">Enjoy zero-latency window switching on Umbriel Wayland, every single day</div>
+        <div class="footer-brandline">
+          UMBRIEL-SWITCHER &nbsp;·&nbsp; TWO GREAT IDEAS IN ONE <em>that mean</em> QUICK SWITCHES <em>for you</em>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">GitHub Repo</a>
+          <a href="https://github.com/litenull/umbriel-switcher/blob/main/config.example.toml" target="_blank" rel="noopener">Example Config</a>
+          <a href="https://github.com/litenull/umbriel-switcher/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+          <a href="https://github.com/noctalia-dev/umbriel" target="_blank" rel="noopener">Umbriel Compositor</a>
+        </div>
+      </div>
+
+      <div class="rust-can" aria-hidden="true">
+        <div class="rust-can-script">Pure Rust</div>
+        <div class="rust-can-sub">IMPROVED</div>
+        <div class="rust-can-big">FAST<br />&amp; LEAN</div>
+        <div class="rust-can-foot">PACKED WITH ZERO C DEPS</div>
       </div>
     </div>
   </footer>
 
   <script>
     const apps = [
-      { id: "browser",  name: "Browser",  sub: "Umbriel Docs — Layer Rules", key: "B", ws: "W1", color: "#3b82f6", bars: [72, 92, 60] },
-      { id: "code",     name: "Code",     sub: "switcher.rs — umbriel-switcher", key: "C", ws: "W1", color: "#0ea5e9", bars: [86, 68, 78] },
-      { id: "files",    name: "Files",    sub: "~/projects", key: "F", ws: "W3", color: "#f59e0b", bars: [55, 88, 70] },
-      { id: "slack",    name: "Slack",    sub: "#engineering — Acme Corp", key: "S", ws: "W2", color: "#ec4899", bars: [90, 76, 82] },
-      { id: "spotify",  name: "Spotify",  sub: "Deep Focus Synthwave", key: "S", ws: "W2", color: "#22c55e", bars: [64, 94, 52] },
-      { id: "terminal", name: "Terminal", sub: "ghostty — ~/projects/umbriel-switcher", key: "T", ws: "W1", color: "#8b5cf6", bars: [80, 62, 90] },
+      { name: "Browser",  label: "BROWSER",  key: "B", ws: "W1", color: "#2b6cb0" },
+      { name: "Code",     label: "CODE",     key: "C", ws: "W1", color: "#1e6f8c" },
+      { name: "Files",    label: "FILES",    key: "F", ws: "W3", color: "#d68928" },
+      { name: "Slack",    label: "SLACK",    key: "S", ws: "W2", color: "#c23b5a" },
+      { name: "Spotify",  label: "SPOTIFY",  key: "S", ws: "W2", color: "#2c8a4b" },
+      { name: "Terminal", label: "TERMINAL", key: "T", ws: "W1", color: "#5c459c" },
     ];
 
     let activeIdx = 5;
     let selectedIdx = null;
     let activeLetter = null;
 
-    const gridEl = document.getElementById("pg-grid");
-    const statusEl = document.getElementById("pg-status");
-    const hintEl = document.getElementById("pg-hint");
+    const paradeEl = document.getElementById("parade");
+    const statusEl = document.getElementById("sim-status");
 
-    function renderPlayground() {
-      gridEl.innerHTML = "";
+    function renderParade() {
+      paradeEl.innerHTML = "";
       apps.forEach((app, idx) => {
         const matches = apps.map((a, i) => a.key === app.key ? i : -1).filter(i => i >= 0);
         const pos = matches.indexOf(idx) + 1;
@@ -906,49 +1197,32 @@ dim_behind = 0.25</pre>
         const dimmed = activeLetter && !isMatched && !isSelected;
 
         const badge = (matches.length > 1 && (isMatched || isSelected))
-          ? `${app.key} · ${pos}/${matches.length}`
+          ? `${app.key}·${pos}/${matches.length}`
           : app.key;
 
-        const card = document.createElement("div");
-        card.className = "pg-card"
-          + (isSelected ? " selected" : "")
-          + (isMatched ? " matched" : "")
-          + (dimmed ? " dimmed" : "");
-        card.innerHTML = `
-          <div class="pg-thumb" style="background: linear-gradient(155deg, ${app.color}24, #0f1118 65%);">
-            <div class="pg-key">${badge}</div>
-            <div class="pg-ws">${idx === activeIdx ? '<span class="pg-active-dot"></span>' : ''}${app.ws}</div>
-            ${app.bars.map(w => `<div class="pg-bar" style="width:${w}%"></div>`).join("")}
+        const can = document.createElement("div");
+        can.className = "tin-can" + (isSelected ? " selected" : "") + (dimmed ? " dimmed" : "");
+        can.innerHTML = `
+          <div class="can-crest">Umbriel's</div>
+          <div class="can-key-medallion" style="background:${app.color}; font-size:${badge.length > 1 ? '0.78rem' : '1.35rem'}">
+            ${badge}
+            <span class="can-ws-dot">${idx === activeIdx ? '● ' : ''}${app.ws}</span>
           </div>
-          <div class="pg-meta">
-            <div class="pg-app-icon" style="background:${app.color}">${app.key}</div>
-            <div style="min-width:0">
-              <div class="pg-name"><span>${app.name[0]}</span>${app.name.slice(1)}</div>
-              <div class="pg-sub">${app.sub}</div>
-            </div>
-          </div>
+          <div class="can-label">${app.label}</div>
         `;
-        card.addEventListener("click", () => {
+        can.addEventListener("click", () => {
           activeIdx = idx;
           selectedIdx = null;
           activeLetter = null;
-          hintEl.textContent = `Switched to ${app.name} (${app.ws})`;
-          renderPlayground();
+          statusEl.textContent = `Switched to ${app.name} (${app.ws})!`;
+          renderParade();
         });
-        gridEl.appendChild(card);
+        paradeEl.appendChild(can);
       });
 
-      if (activeLetter) {
-        const matches = apps.map((a, i) => a.key === activeLetter ? i : -1).filter(i => i >= 0);
-        const pos = matches.indexOf(selectedIdx) + 1;
-        statusEl.textContent = matches.length > 1
-          ? `Key ${activeLetter} · ${pos} / ${matches.length}`
-          : `Key ${activeLetter}`;
-        statusEl.classList.add("active");
-      } else {
-        statusEl.textContent = `${apps.length} windows`;
-        statusEl.classList.remove("active");
-      }
+      document.querySelectorAll(".kbd-btn").forEach(btn => {
+        btn.classList.toggle("active", activeLetter && btn.dataset.key === activeLetter);
+      });
     }
 
     function pressKey(raw) {
@@ -956,18 +1230,18 @@ dim_behind = 0.25</pre>
       if (k === "ESC" || k === "ESCAPE") {
         selectedIdx = null;
         activeLetter = null;
-        hintEl.textContent = `Cancelled · Active window: ${apps[activeIdx].name} (${apps[activeIdx].ws})`;
-        renderPlayground();
+        statusEl.textContent = `Cancelled · Active: ${apps[activeIdx].name} (${apps[activeIdx].ws})`;
+        renderParade();
         return;
       }
       if (k === "ENTER") {
         if (selectedIdx !== null) {
           activeIdx = selectedIdx;
-          hintEl.textContent = `Switched to ${apps[activeIdx].name} (${apps[activeIdx].ws})`;
+          statusEl.textContent = `Switched to ${apps[activeIdx].name} (${apps[activeIdx].ws})!`;
         }
         selectedIdx = null;
         activeLetter = null;
-        renderPlayground();
+        renderParade();
         return;
       }
       const matches = apps.map((a, i) => a.key === k ? i : -1).filter(i => i >= 0);
@@ -982,8 +1256,10 @@ dim_behind = 0.25</pre>
           : matches[0];
       }
       activeLetter = k;
-      hintEl.textContent = `Selected: ${apps[selectedIdx].name} (${apps[selectedIdx].ws}) — press ${k} again to cycle or Release ⌘ to switch`;
-      renderPlayground();
+      const pos = matches.indexOf(selectedIdx) + 1;
+      const suffix = matches.length > 1 ? ` (${pos}/${matches.length} — press ${k} again to cycle!)` : "";
+      statusEl.textContent = `Selected: ${apps[selectedIdx].name} (${apps[selectedIdx].ws})${suffix}`;
+      renderParade();
     }
 
     document.querySelectorAll(".kbd-btn").forEach(btn => {
@@ -1008,7 +1284,7 @@ dim_behind = 0.25</pre>
       });
     });
 
-    renderPlayground();
+    renderParade();
   </script>
 </body>
 </html>
