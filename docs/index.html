@@ -15,7 +15,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232b2c29'/%3E%3Crect x='4' y='4' width='56' height='56' rx='10' fill='none' stroke='%23e2ded4' stroke-width='2.5' stroke-dasharray='6 4'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='sans-serif' font-size='32' font-weight='700' fill='%23c03932'%3E%E2%8C%98%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Boogaloo&family=Cookie&family=IBM+Plex+Mono:wght@400;500;600&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cookie&family=Fredoka:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --paper: #e3dfd5;
@@ -27,7 +27,7 @@
       --red: #be3832;
       --red-dark: #9c2a25;
       --script: "Cookie", cursive;
-      --poster: "Boogaloo", ui-rounded, sans-serif;
+      --poster: "Fredoka", "Nunito", ui-rounded, sans-serif;
       --body: "Nunito", ui-rounded, -apple-system, sans-serif;
       --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
@@ -115,8 +115,9 @@
       align-items: center;
       gap: 24px;
       font-family: var(--poster);
-      font-size: 1.05rem;
-      letter-spacing: 0.08em;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.07em;
       text-transform: uppercase;
       color: var(--ink);
     }
@@ -175,8 +176,9 @@
       position: relative;
       z-index: 1;
       font-family: var(--poster);
-      font-size: clamp(1.15rem, 2.4vw, 1.55rem);
-      letter-spacing: 0.11em;
+      font-size: clamp(1rem, 2.1vw, 1.32rem);
+      font-weight: 600;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
       color: var(--paper-light);
       display: block;
@@ -238,10 +240,11 @@
       align-items: center;
       gap: 8px;
       padding: 11px 24px;
-      border-radius: 8px;
+      border-radius: 10px;
       font-family: var(--poster);
-      font-size: 1.12rem;
-      letter-spacing: 0.07em;
+      font-size: 0.96rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       border: 2.5px solid var(--ink);
       cursor: pointer;
@@ -306,20 +309,22 @@
       position: relative;
       z-index: 2;
       font-family: var(--poster);
+      font-weight: 600;
       color: var(--paper-light);
-      line-height: 1.05;
-      letter-spacing: 0.04em;
+      line-height: 1.1;
+      letter-spacing: 0.03em;
     }
 
     .starburst-red-txt span {
       display: block;
-      font-size: 0.78rem;
-      letter-spacing: 0.09em;
+      font-size: 0.66rem;
+      letter-spacing: 0.07em;
     }
 
     .starburst-red-txt strong {
       display: block;
-      font-size: 1.65rem;
+      font-size: 1.45rem;
+      font-weight: 700;
       margin: 1px 0;
     }
 
@@ -556,10 +561,9 @@
 
     .section-head h2 {
       font-family: var(--poster);
-      font-size: clamp(1.9rem, 3.6vw, 2.55rem);
-      font-weight: 400;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+      font-weight: 600;
+      letter-spacing: 0.01em;
       color: var(--ink-deep);
     }
 
@@ -605,9 +609,9 @@
 
     .feature-card h3 {
       font-family: var(--poster);
-      font-size: 1.32rem;
-      font-weight: 400;
-      letter-spacing: 0.03em;
+      font-size: 1.16rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
       color: var(--ink-deep);
       margin-bottom: 6px;
     }
@@ -652,18 +656,20 @@
       align-items: center;
       justify-content: space-between;
       font-family: var(--poster);
-      font-size: 1.05rem;
-      letter-spacing: 0.07em;
+      font-size: 0.94rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
     }
 
     .copy-btn {
       font-family: var(--poster);
-      font-size: 0.85rem;
-      letter-spacing: 0.08em;
+      font-size: 0.76rem;
+      font-weight: 600;
+      letter-spacing: 0.07em;
       text-transform: uppercase;
-      padding: 3px 11px;
-      border-radius: 5px;
+      padding: 4px 11px;
+      border-radius: 6px;
       background: var(--red);
       color: var(--paper-light);
       border: 2px solid var(--paper-light);
@@ -712,9 +718,9 @@
       background-size: 5px 5px;
       color: var(--paper-light);
       font-family: var(--poster);
-      font-size: 0.96rem;
-      font-weight: 400;
-      letter-spacing: 0.1em;
+      font-size: 0.86rem;
+      font-weight: 600;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
     }
 
@@ -752,8 +758,9 @@
 
     .footer-brand {
       font-family: var(--poster);
-      font-size: 1.05rem;
-      letter-spacing: 0.08em;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
     }
 
@@ -762,8 +769,9 @@
       flex-wrap: wrap;
       gap: 20px;
       font-family: var(--poster);
-      font-size: 0.96rem;
-      letter-spacing: 0.07em;
+      font-size: 0.88rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
     }
 
