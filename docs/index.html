@@ -3,340 +3,196 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>umbriel-switcher — The Joy of Good Switching</title>
-  <meta name="description" content="Umbriel's Finest rcmd-style hold-CMD visual window switcher with live Wayland previews, first-letter jumping & cycling, and zero C dependencies." />
-  <meta name="theme-color" content="#f4eee0" />
+  <title>umbriel-switcher — Hold-CMD window switcher for Umbriel</title>
+  <meta name="description" content="rcmd-style hold-CMD visual window switcher with live Wayland previews, first-letter jumping & cycling, and zero C dependencies for the Umbriel compositor." />
+  <meta name="theme-color" content="#f4efe2" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="umbriel-switcher — The Joy of Good Switching" />
-  <meta property="og:description" content="Hold-triggered . . . letter-picked . . . zero-latency. An rcmd-style visual window switcher for Umbriel Wayland, fresh-packed in pure Rust." />
+  <meta property="og:title" content="umbriel-switcher" />
+  <meta property="og:description" content="rcmd-style hold-CMD visual window switcher with live Wayland previews for the Umbriel compositor." />
   <meta property="og:url" content="https://litenull.github.io/umbriel-switcher/" />
   <meta property="og:image" content="https://raw.githubusercontent.com/litenull/umbriel-switcher/main/demo.gif" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e3157'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='none' stroke='%23efc64f' stroke-width='3'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia,serif' font-size='32' font-weight='700' fill='%23efc64f'%3E%E2%8C%98%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d3156'/%3E%3Crect x='4' y='4' width='56' height='56' rx='10' fill='none' stroke='%23efc64f' stroke-width='2.5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='sans-serif' font-size='32' font-weight='700' fill='%23f4efe2'%3E%E2%8C%98%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Josefin+Sans:ital,wght@0,400;0,600;0,700;1,600&family=Pacifico&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Josefin+Sans:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --paper: #f3ede0;
-      --paper-warm: #eae1ce;
-      --paper-card: #faf5e8;
-      --lime: #d5dd88;
-      --lime-deep: #c5ce74;
-      --rose: #d99ca5;
-      --rose-light: #e7b8bf;
+      --paper: #f4efe2;
+      --paper-card: #faf6eb;
+      --paper-muted: #ebe3d1;
+      --lime: #d8df8f;
+      --rose: #dba1aa;
       --navy: #1d3156;
-      --navy-dark: #13213c;
-      --gold: #f0c850;
-      --red: #c23b2a;
-      --red-dark: #98281b;
-      --peach: #df7d44;
-      --pine: #1a3822;
-      --ink: #23241f;
-      --ink-soft: #4e4e44;
+      --navy-deep: #13223d;
+      --pine: #193622;
+      --red: #c43d2c;
+      --gold: #efc64f;
+      --ink: #222520;
+      --ink-soft: #52534a;
+      --display: "Josefin Sans", "Futura", sans-serif;
+      --body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
       --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      --display: "Josefin Sans", "Futura", "Century Gothic", sans-serif;
-      --script: "Pacifico", "Brush Script MT", cursive;
-      --serif: "Playfair Display", Georgia, serif;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
 
     body {
-      font-family: var(--display);
+      font-family: var(--body);
       background-color: var(--paper);
       color: var(--ink);
-      line-height: 1.55;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
-      /* Subtle 1950s halftone paper grain */
-      background-image:
-        radial-gradient(rgba(30, 49, 87, 0.055) 1px, transparent 1px),
-        radial-gradient(rgba(194, 59, 42, 0.035) 1px, transparent 1px);
-      background-size: 16px 16px, 24px 24px;
-      background-position: 0 0, 8px 8px;
+      background-image: radial-gradient(rgba(29, 49, 86, 0.055) 1px, transparent 1px);
+      background-size: 18px 18px;
     }
 
     a { color: inherit; text-decoration: none; }
 
     .container {
-      width: min(1080px, calc(100% - 40px));
+      width: min(1040px, calc(100% - 40px));
       margin: 0 auto;
     }
 
-    /* Vintage Magazine Header */
+    /* Header */
     header {
-      background: var(--paper);
-      border-bottom: 2px solid var(--navy);
       position: sticky;
       top: 0;
       z-index: 40;
-      box-shadow: 0 3px 0 rgba(29, 49, 86, 0.12);
+      background: rgba(244, 239, 226, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 2px solid var(--navy);
     }
 
     .nav-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 68px;
+      height: 64px;
     }
 
-    .crest-brand {
+    .brand {
       display: inline-flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: 0.03em;
+      color: var(--navy);
     }
 
-    .crest-badge {
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
       background: var(--navy);
       color: var(--gold);
-      border: 2px solid var(--gold);
-      outline: 2px solid var(--navy);
-      border-radius: 6px 6px 14px 14px;
-      padding: 4px 12px 5px;
-      font-family: var(--script);
-      font-size: 1.05rem;
-      line-height: 1.1;
-      letter-spacing: 0.01em;
-      transform: rotate(-2deg);
-      box-shadow: 2px 3px 0 rgba(29, 49, 86, 0.28);
-    }
-
-    .brand-sub {
-      font-weight: 700;
-      font-size: 0.85rem;
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      color: var(--navy);
+      display: grid;
+      place-items: center;
+      font-size: 0.95rem;
+      border: 1.5px solid var(--navy);
     }
 
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 22px;
+      gap: 24px;
+      font-family: var(--display);
       font-size: 0.85rem;
       font-weight: 700;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
-      letter-spacing: 0.11em;
       color: var(--navy);
     }
 
     .nav-links a:hover { color: var(--red); }
 
-    .btn-nav {
+    .nav-cta {
+      padding: 7px 14px;
+      border-radius: 5px;
       background: var(--red);
       color: var(--paper-card) !important;
-      padding: 8px 14px;
-      border-radius: 4px;
       border: 2px solid var(--navy);
-      box-shadow: 3px 3px 0 var(--navy);
+      box-shadow: 2px 2px 0 var(--navy);
       transition: transform 0.1s, box-shadow 0.1s;
     }
 
-    .btn-nav:hover {
+    .nav-cta:hover {
       transform: translate(-1px, -1px);
-      box-shadow: 4px 4px 0 var(--navy);
+      box-shadow: 3px 3px 0 var(--navy);
     }
 
-    /* Upper Magazine Illustration Stage */
-    .hero-stage {
-      padding: 42px 0 36px;
-      position: relative;
-    }
-
-    .hero-top-grid {
-      display: grid;
-      grid-template-columns: 165px 1fr 165px;
-      align-items: center;
-      gap: 18px;
-    }
-
-    /* Left "Frozen Foods" style box from the original ad! */
-    .side-stamp {
-      background: var(--rose-light);
-      border: 2px solid var(--navy);
-      padding: 10px 8px;
+    /* Hero */
+    .hero {
+      padding: 56px 0 52px;
       text-align: center;
-      box-shadow: 4px 4px 0 rgba(29, 49, 86, 0.2);
-      transform: rotate(-2.5deg);
     }
 
-    .side-stamp-script {
-      font-family: var(--script);
-      font-size: 0.92rem;
-      color: var(--navy);
-      margin-bottom: 6px;
+    .meta-tags {
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 20px;
     }
 
-    .side-stamp-box {
-      background: var(--navy);
-      color: var(--paper-card);
-      border: 2px solid var(--gold);
-      padding: 8px 6px;
-      margin-bottom: 6px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
-    .side-stamp-box strong {
-      display: block;
-      font-size: 1.35rem;
-      color: var(--gold);
-      margin-bottom: 2px;
-    }
-
-    .side-stamp-foot {
-      font-size: 0.66rem;
-      font-weight: 700;
-      letter-spacing: 0.13em;
-      text-transform: uppercase;
-      color: var(--navy);
-    }
-
-    /* Right vintage starburst price/speed seal */
-    .starburst {
-      width: 148px;
-      height: 148px;
-      margin: 0 auto;
-      position: relative;
-      display: grid;
-      place-items: center;
-      text-align: center;
-      transform: rotate(6deg);
-    }
-
-    .starburst svg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      filter: drop-shadow(3px 4px 0 rgba(29, 49, 86, 0.25));
-    }
-
-    .starburst-text {
-      position: relative;
-      z-index: 2;
-      color: var(--paper-card);
-      font-weight: 700;
-      line-height: 1.15;
-    }
-
-    .starburst-text span {
-      display: block;
-      font-size: 0.68rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--gold);
-    }
-
-    .starburst-text strong {
-      font-size: 1.4rem;
-      letter-spacing: -0.02em;
-    }
-
-    /* Center Vintage TV / Lithograph Demo Frame */
-    .demo-frame-wrap {
-      position: relative;
+    .tag {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
       background: var(--paper-card);
-      border: 3px solid var(--navy);
-      border-radius: 16px;
-      padding: 12px;
-      box-shadow: 7px 7px 0 var(--navy);
+      border: 1.5px solid var(--navy);
+      color: var(--navy);
     }
 
-    .demo-frame-ribbon {
-      position: absolute;
-      top: -18px;
-      left: 50%;
-      transform: translateX(-50%) rotate(-1.5deg);
-      background: var(--navy);
-      color: var(--gold);
-      border: 2px solid var(--gold);
-      outline: 2px solid var(--navy);
-      border-radius: 4px 4px 12px 12px;
-      padding: 3px 18px 4px;
-      font-family: var(--script);
-      font-size: 1.05rem;
-      white-space: nowrap;
-      z-index: 3;
-    }
+    .tag-lime { background: var(--lime); color: var(--pine); }
 
-    .demo-frame-wrap img {
-      display: block;
-      width: 100%;
-      height: auto;
-      border-radius: 8px;
-      border: 2px solid rgba(29, 49, 86, 0.25);
-      background: #141722;
-    }
-
-    /* SIGNATURE 1950s LIME / CHARTREUSE EDITORIAL BAND */
-    .lime-band {
-      background-color: var(--lime);
-      background-image: radial-gradient(rgba(26, 56, 34, 0.08) 1px, transparent 1px);
-      background-size: 10px 10px;
-      border-top: 2px solid var(--navy);
-      border-bottom: 2px solid var(--navy);
-      padding: 46px 0 44px;
-      position: relative;
-    }
-
-    .headline-row {
-      text-align: center;
-      margin-bottom: 22px;
-    }
-
-    h1.vintage-headline {
+    h1 {
       font-family: var(--display);
+      font-size: clamp(2.5rem, 5.5vw, 4rem);
       font-weight: 700;
-      font-size: clamp(2.3rem, 5.6vw, 4.1rem);
       color: var(--pine);
       letter-spacing: -0.02em;
-      line-height: 1.05;
-      margin-bottom: 14px;
+      line-height: 1.06;
+      margin-bottom: 16px;
     }
 
-    .tracked-tagline {
-      font-weight: 700;
-      font-size: clamp(0.88rem, 1.8vw, 1.08rem);
-      letter-spacing: 0.16em;
-      color: var(--ink);
-      margin-bottom: 14px;
-    }
-
-    .editorial-copy {
-      max-width: 760px;
+    .hero-sub {
+      max-width: 640px;
       margin: 0 auto 28px;
-      font-size: 1.04rem;
-      font-weight: 600;
-      color: #263222;
-      line-height: 1.65;
+      font-size: 1.05rem;
+      color: var(--ink-soft);
     }
 
-    .editorial-copy em {
-      font-family: var(--serif);
-      font-style: italic;
-      font-weight: 700;
+    .hero-sub a {
+      color: var(--navy);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
 
     .cta-row {
       display: flex;
       justify-content: center;
       flex-wrap: wrap;
-      gap: 14px;
+      gap: 12px;
+      margin-bottom: 40px;
     }
 
     .btn {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 12px 24px;
+      padding: 11px 22px;
       border-radius: 6px;
       font-family: var(--display);
       font-weight: 700;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       border: 2px solid var(--navy);
@@ -344,154 +200,157 @@
       transition: transform 0.12s, box-shadow 0.12s;
     }
 
-    .btn-red {
+    .btn-primary {
       background: var(--red);
       color: var(--paper-card);
       box-shadow: 4px 4px 0 var(--navy);
     }
 
-    .btn-red:hover {
-      background: #d24432;
+    .btn-primary:hover {
       transform: translate(-1px, -1px);
       box-shadow: 5px 5px 0 var(--navy);
     }
 
-    .btn-cream {
+    .btn-secondary {
       background: var(--paper-card);
       color: var(--navy);
       box-shadow: 4px 4px 0 var(--navy);
     }
 
-    .btn-cream:hover {
-      background: #fffdf6;
+    .btn-secondary:hover {
+      background: #fffdf7;
       transform: translate(-1px, -1px);
       box-shadow: 5px 5px 0 var(--navy);
     }
 
-    /* Sections on Cream Paper */
-    section.paper-section {
-      padding: 62px 0;
+    .demo-frame {
+      background: var(--paper-card);
+      border: 2.5px solid var(--navy);
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 7px 7px 0 var(--navy);
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .demo-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      border: 1.5px solid rgba(29, 49, 86, 0.25);
+      background: #141722;
+    }
+
+    /* Section Headings */
+    section {
+      padding: 60px 0;
     }
 
     .section-head {
-      text-align: center;
-      margin-bottom: 36px;
-    }
-
-    .section-kicker {
-      font-family: var(--script);
-      font-size: 1.35rem;
-      color: var(--red);
-      margin-bottom: 4px;
+      margin-bottom: 30px;
     }
 
     .section-head h2 {
-      font-size: clamp(1.8rem, 3.6vw, 2.6rem);
+      font-family: var(--display);
+      font-size: clamp(1.7rem, 3vw, 2.25rem);
       font-weight: 700;
       color: var(--pine);
       letter-spacing: -0.01em;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     .section-head p {
-      max-width: 640px;
-      margin: 0 auto;
       color: var(--ink-soft);
-      font-weight: 600;
+      font-size: 0.98rem;
+      max-width: 620px;
     }
 
-    /* Retro Feature Cards */
+    /* Lime Accent Band (Features) */
+    .lime-section {
+      background-color: var(--lime);
+      background-image: radial-gradient(rgba(25, 54, 34, 0.075) 1px, transparent 1px);
+      background-size: 12px 12px;
+      border-top: 2px solid var(--navy);
+      border-bottom: 2px solid var(--navy);
+    }
+
     .features-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 18px;
+      gap: 16px;
     }
 
     .feature-card {
       background: var(--paper-card);
       border: 2px solid var(--navy);
       border-radius: 10px;
-      padding: 22px 20px;
-      box-shadow: 5px 5px 0 var(--navy);
-      position: relative;
-      transition: transform 0.14s;
+      padding: 20px;
+      box-shadow: 4px 4px 0 var(--navy);
     }
 
-    .feature-card:hover {
-      transform: translate(-2px, -2px);
-    }
-
-    .feature-num {
+    .feature-badge {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      border-radius: 7px;
       background: var(--navy);
       color: var(--gold);
-      border: 2px solid var(--gold);
-      outline: 2px solid var(--navy);
-      font-weight: 700;
-      font-size: 1rem;
-      margin-bottom: 14px;
+      font-family: var(--mono);
+      font-weight: 600;
+      font-size: 0.92rem;
+      margin-bottom: 12px;
     }
 
     .feature-card h3 {
-      font-size: 1.08rem;
+      font-family: var(--display);
+      font-size: 1.05rem;
       font-weight: 700;
       color: var(--navy);
-      margin-bottom: 8px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      margin-bottom: 6px;
     }
 
     .feature-card p {
-      font-size: 0.93rem;
-      font-weight: 600;
+      font-size: 0.9rem;
       color: var(--ink-soft);
     }
 
-    .feature-card code {
+    code {
       font-family: var(--mono);
-      font-size: 0.8rem;
-      background: var(--paper-warm);
+      font-size: 0.82em;
+      background: var(--paper-muted);
       padding: 1px 5px;
       border-radius: 4px;
-      color: var(--navy);
+      color: var(--navy-deep);
     }
 
-    /* Vintage Recipe / Order Cards for Install */
-    .install-section {
-      background: var(--paper-warm);
-      border-top: 2px dashed var(--navy);
-      border-bottom: 2px dashed var(--navy);
-      padding: 62px 0;
-    }
-
+    /* Install */
     .install-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 20px;
+      gap: 18px;
     }
 
-    .recipe-card {
+    .code-card {
       background: var(--paper-card);
       border: 2px solid var(--navy);
       border-radius: 10px;
       overflow: hidden;
-      box-shadow: 5px 5px 0 rgba(29, 49, 86, 0.28);
+      box-shadow: 4px 4px 0 rgba(29, 49, 86, 0.25);
     }
 
-    .recipe-head {
+    .code-head {
       background: var(--navy);
-      color: var(--gold);
-      padding: 11px 16px;
+      color: var(--paper-card);
+      padding: 10px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      font-family: var(--display);
+      font-size: 0.84rem;
       font-weight: 700;
-      font-size: 0.86rem;
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
@@ -500,68 +359,68 @@
       font-family: var(--display);
       font-size: 0.72rem;
       font-weight: 700;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      letter-spacing: 0.1em;
-      padding: 4px 10px;
+      padding: 3px 9px;
       border-radius: 4px;
       background: var(--gold);
-      color: var(--navy-dark);
-      border: 1.5px solid var(--paper-card);
+      color: var(--navy-deep);
+      border: 1.5px solid var(--navy-deep);
       cursor: pointer;
     }
 
-    .copy-btn:hover { background: #ffe07d; }
+    .copy-btn:hover { background: #ffe07e; }
 
-    .recipe-card pre {
-      padding: 16px;
+    .code-card pre {
+      padding: 15px;
       overflow-x: auto;
       font-family: var(--mono);
       font-size: 0.8rem;
-      line-height: 1.65;
-      color: var(--navy-dark);
-      background: repeating-linear-gradient(
-        180deg,
-        transparent 0px,
-        transparent 25px,
-        rgba(29, 49, 86, 0.05) 26px
-      );
+      line-height: 1.6;
+      color: var(--navy-deep);
     }
 
     .c-muted { color: #7a7364; }
 
-    /* Controls Cheatsheet Table */
-    .menu-table {
+    /* Controls Table */
+    .controls-section {
+      padding-top: 12px;
+      padding-bottom: 68px;
+    }
+
+    .table-card {
       background: var(--paper-card);
       border: 2px solid var(--navy);
       border-radius: 10px;
       overflow: hidden;
-      box-shadow: 6px 6px 0 var(--navy);
+      box-shadow: 5px 5px 0 var(--navy);
     }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.94rem;
+      font-size: 0.92rem;
     }
 
     th, td {
       text-align: left;
-      padding: 13px 18px;
-      border-bottom: 1.5px dashed rgba(29, 49, 86, 0.25);
+      padding: 12px 18px;
+      border-bottom: 1.5px solid rgba(29, 49, 86, 0.14);
     }
 
     tr:last-child td { border-bottom: none; }
 
     th {
-      background: var(--lime);
-      color: var(--pine);
+      background: var(--paper-muted);
+      color: var(--navy);
+      font-family: var(--display);
       font-size: 0.78rem;
-      letter-spacing: 0.14em;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
       border-bottom: 2px solid var(--navy);
     }
 
-    td { font-weight: 600; color: var(--ink); }
+    td { color: var(--ink); }
 
     kbd {
       font-family: var(--mono);
@@ -575,284 +434,153 @@
       color: var(--navy);
     }
 
-    /* SIGNATURE 1950s DUSTY-ROSE FOOTER BAND (echoing the Stokely-Van Camp strip!) */
-    footer.rose-footer {
+    /* Dusty-Rose Footer Band */
+    footer {
       background: var(--rose);
       border-top: 2px solid var(--navy);
-      padding: 28px 0 32px;
-      position: relative;
-      overflow: visible;
+      padding: 24px 0;
+      color: var(--navy-deep);
+      font-size: 0.88rem;
     }
 
     .footer-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 20px;
       flex-wrap: wrap;
+      gap: 12px;
     }
 
-    .footer-copy {
-      flex: 1;
-      min-width: 260px;
-    }
-
-    .footer-show {
-      font-size: 0.85rem;
+    .footer-brand {
+      font-family: var(--display);
       font-weight: 700;
-      font-style: italic;
-      font-family: var(--serif);
-      color: var(--ink);
-      margin-bottom: 6px;
-    }
-
-    .footer-brandline {
-      font-size: 1.05rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      color: var(--navy-dark);
-    }
-
-    .footer-brandline em {
-      font-family: var(--serif);
-      font-style: italic;
-      font-weight: 600;
-      letter-spacing: 0;
+      letter-spacing: 0.06em;
     }
 
     .footer-links {
-      margin-top: 10px;
       display: flex;
-      flex-wrap: wrap;
-      gap: 18px;
+      gap: 20px;
+      font-family: var(--display);
       font-size: 0.82rem;
       font-weight: 700;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--navy);
     }
 
-    .footer-links a:hover { color: var(--red-dark); text-decoration: underline; }
+    .footer-links a:hover { color: var(--red); text-decoration: underline; }
 
-    /* Van Camp's-inspired Rust Tin Can in Bottom Right! */
-    .rust-can {
-      width: 112px;
-      height: 136px;
-      margin-top: -54px;
-      border-radius: 14px / 10px;
-      background: linear-gradient(90deg, #98281b 0%, #c83f2e 30%, #dc4d3b 52%, #a82e20 85%, #7e1f14 100%);
-      border: 2.5px solid var(--navy);
-      box-shadow: 5px 6px 0 rgba(29, 49, 86, 0.32);
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 16px 8px 8px;
-      color: var(--gold);
-      transform: rotate(3deg);
-      flex-shrink: 0;
-    }
-
-    .rust-can::before {
-      content: "";
-      position: absolute;
-      top: -8px;
-      left: 3px;
-      right: 3px;
-      height: 14px;
-      border-radius: 50%;
-      background: linear-gradient(90deg, #b8bec7, #f4f6f9, #9ea7b3);
-      border: 2px solid var(--navy);
-    }
-
-    .rust-can-script {
-      font-family: var(--script);
-      font-size: 0.96rem;
-      color: #fff6d8;
-      line-height: 1.1;
-    }
-
-    .rust-can-sub {
-      font-size: 0.56rem;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--gold);
-      margin: 4px 0 2px;
-    }
-
-    .rust-can-big {
-      font-size: 1.05rem;
-      font-weight: 700;
-      line-height: 1.05;
-      color: var(--gold);
-      letter-spacing: 0.04em;
-    }
-
-    .rust-can-foot {
-      margin-top: 6px;
-      font-size: 0.5rem;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      color: #fde8c8;
-      border-top: 1px solid rgba(240, 200, 80, 0.5);
-      padding-top: 4px;
-    }
-
-    @media (max-width: 920px) {
-      .hero-top-grid { grid-template-columns: 1fr; }
-      .side-stamp, .starburst { display: none; }
+    @media (max-width: 860px) {
       .features-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .install-grid { grid-template-columns: 1fr; }
     }
 
-    @media (max-width: 600px) {
+    @media (max-width: 580px) {
       .features-grid { grid-template-columns: 1fr; }
-      .nav-links a:not(.btn-nav) { display: none; }
-      .rust-can { margin-top: 8px; }
+      .nav-links a:not(.nav-cta) { display: none; }
     }
   </style>
 </head>
 <body>
   <header>
     <div class="container nav-inner">
-      <a href="#" class="crest-brand">
-        <span class="crest-badge">Umbriel's Finest</span>
-        <span class="brand-sub">Window Switcher</span>
+      <a href="#" class="brand">
+        <span class="brand-mark">⌘</span>
+        <span>umbriel-switcher</span>
       </a>
       <nav class="nav-links">
         <a href="#features">Features</a>
-        <a href="#install">Recipes</a>
+        <a href="#install">Install</a>
         <a href="#controls">Controls</a>
-        <a class="btn-nav" href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="nav-cta" href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">GitHub ↗</a>
       </nav>
     </div>
   </header>
 
   <main>
-    <!-- Top Cream Paper Magazine Illustration Zone -->
-    <section class="hero-stage">
+    <section class="hero">
       <div class="container">
-        <div class="hero-top-grid">
-          <!-- Left "Frozen Foods" stamp homage -->
-          <div class="side-stamp">
-            <div class="side-stamp-script">Umbriel's Finest</div>
-            <div class="side-stamp-box">
-              <strong>0 ms</strong>
-              Tap + Hold<br />Instant Bounce
-            </div>
-            <div class="side-stamp-foot">ZERO C DEPS</div>
-          </div>
+        <div class="meta-tags">
+          <span class="tag tag-lime">Wayland · Umbriel 1.0+</span>
+          <span class="tag">Pure Rust · Zero C Deps</span>
+          <span class="tag">~18 MB RAM</span>
+        </div>
+        <h1>Hold ⌘. Type a letter.<br />Switch windows instantly.</h1>
+        <p class="hero-sub">
+          An rcmd-style visual window switcher with live Wayland previews for the
+          <a href="https://github.com/noctalia-dev/umbriel" target="_blank" rel="noopener">Umbriel</a>
+          compositor. Hold Super to see every open window across all workspaces, then tap the first letter of any app to jump straight to it.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#install">Install</a>
+          <a class="btn btn-secondary" href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">GitHub Repository</a>
+        </div>
 
-          <!-- Center live demo GIF framed like a 1950s print showcase -->
-          <div class="demo-frame-wrap">
-            <div class="demo-frame-ribbon">Live Preview Showcase</div>
-            <img
-              src="demo.gif"
-              onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/litenull/umbriel-switcher/main/demo.gif';"
-              alt="umbriel-switcher animated demo showing hold-CMD live previews and cycling Slack and Spotify with the S key"
-            />
-          </div>
-
-          <!-- Right starburst seal -->
-          <div class="starburst">
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <polygon
-                fill="#c23b2a"
-                stroke="#1d3156"
-                stroke-width="2.5"
-                points="60,4 70,18 87,10 89,27 107,28 101,44 117,54 104,66 113,82 96,87 97,105 80,101 73,117 60,106 47,117 40,101 23,105 24,87 7,82 16,66 3,54 19,44 13,28 31,27 33,10 50,18"
-              />
-            </svg>
-            <div class="starburst-text">
-              <span>Fresh-Packed</span>
-              <strong>18 MB</strong>
-              <span>Pure Rust!</span>
-            </div>
-          </div>
+        <div class="demo-frame">
+          <img
+            src="demo.gif"
+            onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/litenull/umbriel-switcher/main/demo.gif';"
+            alt="umbriel-switcher animated demo showing hold-CMD live previews and cycling Slack and Spotify with the S key"
+          />
         </div>
       </div>
     </section>
 
-    <!-- SIGNATURE 1950s LIME / CHARTREUSE EDITORIAL BAND -->
-    <section class="lime-band">
-      <div class="container">
-        <div class="headline-row" style="margin-bottom:0;">
-          <h1 class="vintage-headline">The joy of good switching</h1>
-          <div class="tracked-tagline">Hold-triggered . . . letter-picked . . . zero-latency</div>
-          <p class="editorial-copy">
-            —Umbriel's Finest Window Switcher. Hold <strong>⌘ Super</strong> to see live Wayland previews of all your open windows across every workspace, then tap the first letter of any app to jump right in . . . <em>or tap again to cycle matches!</em>
-          </p>
-          <div class="cta-row">
-            <a class="btn btn-red" href="#install">Get It Fresh Now</a>
-            <a class="btn btn-cream" href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">View Source on GitHub</a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Features Section on Cream Paper -->
-    <section class="paper-section" id="features">
+    <section class="lime-section" id="features">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Six Wholesome Features</div>
-          <h2>Every switch a picnic . . . no work at all</h2>
-          <p>Thoughtfully crafted for the Umbriel Wayland compositor so muscle memory takes over without ever clashing with your existing shortcuts.</p>
+          <h2>Features</h2>
+          <p>Lightweight, responsive, and designed to coexist cleanly with your existing compositor keybinds.</p>
         </div>
 
         <div class="features-grid">
           <div class="feature-card">
-            <div class="feature-num">S</div>
-            <h3>First-Letter Cycling</h3>
-            <p>Press the first letter of any app name to highlight it. Press the same letter again to cycle collisions (like Slack 1/2 → Spotify 2/2), skipping your current window first.</p>
+            <div class="feature-badge">S</div>
+            <h3>First-Letter Jumping &amp; Cycling</h3>
+            <p>Press the first letter of any app name to highlight it. Press the same letter again to cycle matching windows (e.g. Slack 1/2 → Spotify 2/2), skipping the active window first.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-num">⌘</div>
+            <div class="feature-badge">⌘</div>
             <h3>Hold or Tap-Then-Hold</h3>
-            <p>A 200 ms hold keeps quick chords (<code>Cmd+C</code>, <code>Cmd+V</code>, <code>Cmd+Space</code>, <code>Cmd+Wheel</code>) untouched — or tap-then-hold Super for an instant 0 ms bounce.</p>
+            <p>A 200 ms hold preserves fast chords (<code>Cmd+C</code>, <code>Cmd+V</code>, <code>Cmd+Space</code>, <code>Cmd+Wheel</code>). Tap and immediately hold Super for an instant 0 ms open.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-num">⇄</div>
+            <div class="feature-badge">⇄</div>
             <h3>Arrow Pass-Through</h3>
-            <p>Press any Arrow or Shift+Arrow while the HUD is open before choosing a window and it immediately cancels and runs Umbriel's native focus or move action.</p>
+            <p>Pressing an Arrow or Shift+Arrow while the HUD is open and nothing is selected cancels the HUD and passes the movement straight through to Umbriel.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-num">▣</div>
+            <div class="feature-badge">▣</div>
             <h3>Live Window Previews</h3>
-            <p>Captures crisp thumbnails across every workspace via Wayland <code>ext-image-copy-capture</code>, cached for instant pop-in and refreshed asynchronously.</p>
+            <p>Captures window thumbnails across all workspaces via Wayland <code>ext-image-copy-capture</code>, cached for instant pop-in and refreshed asynchronously.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-num">⛨</div>
-            <h3>Safe Bind Suppression</h3>
-            <p>Uses a temporary empty Umbriel submap and <code>zwp_keyboard_shortcuts_inhibit_manager_v1</code> while open so <code>Mod+Q</code> never fires accidentally — always reset on exit.</p>
+            <div class="feature-badge">⛨</div>
+            <h3>Safe Shortcut Suppression</h3>
+            <p>Enters a temporary empty Umbriel submap and binds <code>zwp_keyboard_shortcuts_inhibit_manager_v1</code> while open so global <code>Mod+&lt;key&gt;</code> binds never fire accidentally.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-num">★</div>
+            <div class="feature-badge">★</div>
             <h3>Pure Rust, Zero C Deps</h3>
-            <p>Built on pure-Rust <code>wayland-client</code>, <code>tiny-skia</code>, <code>cosmic-text</code>, and <code>resvg</code>. HiDPI Retina sharp, XKB layout-aware, <code>keyd</code>-ready, and USB hotplug safe.</p>
+            <p>Uses pure-Rust <code>wayland-client</code>, <code>tiny-skia</code>, <code>cosmic-text</code>, and <code>resvg</code>. HiDPI-aware, XKB layout-aware, <code>keyd</code>-aware, with USB hotplug support.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Install "Kitchen Recipe Cards" -->
-    <section class="install-section" id="install">
+    <section id="install">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Ready to Heat . . . Run . . . Enjoy</div>
-          <h2>Quick-Prep Installation Recipes</h2>
-          <p>Works on NixOS, Arch, Fedora, Debian, or any Linux distro running Umbriel 1.0+. Just make sure your user is in the <code>input</code> group.</p>
+          <h2>Installation</h2>
+          <p>Requires Umbriel 1.0+ and membership in the <code>input</code> group (<code>sudo usermod -aG input $USER</code>).</p>
         </div>
 
         <div class="install-grid">
-          <div class="recipe-card">
-            <div class="recipe-head">
-              <span>Recipe 1 · Build with Cargo</span>
+          <div class="code-card">
+            <div class="code-head">
+              <span>Cargo</span>
               <button class="copy-btn" data-copy="git clone https://github.com/litenull/umbriel-switcher.git&#10;cd umbriel-switcher&#10;cargo build --release&#10;install -Dm755 target/release/umbriel-switcher ~/.local/bin/umbriel-switcher">Copy</button>
             </div>
-            <pre><span class="c-muted"># Zero C system libraries needed</span>
+            <pre><span class="c-muted"># No C system libraries required</span>
 git clone https://github.com/litenull/umbriel-switcher.git
 cd umbriel-switcher
 cargo build --release
@@ -860,21 +588,21 @@ install -Dm755 target/release/umbriel-switcher \
   ~/.local/bin/umbriel-switcher</pre>
           </div>
 
-          <div class="recipe-card">
-            <div class="recipe-head">
-              <span>Recipe 2 · Nix Flake</span>
+          <div class="code-card">
+            <div class="code-head">
+              <span>Nix Flake</span>
               <button class="copy-btn" data-copy="nix run github:litenull/umbriel-switcher">Copy</button>
             </div>
-            <pre><span class="c-muted"># Serve hot directly from GitHub</span>
+            <pre><span class="c-muted"># Run directly</span>
 nix run github:litenull/umbriel-switcher
 
-<span class="c-muted"># Or pack a local binary</span>
+<span class="c-muted"># Or build locally</span>
 nix build github:litenull/umbriel-switcher</pre>
           </div>
 
-          <div class="recipe-card">
-            <div class="recipe-head">
-              <span>Recipe 3 · Systemd User Autostart</span>
+          <div class="code-card">
+            <div class="code-head">
+              <span>Systemd User Service</span>
               <button class="copy-btn" data-copy="install -Dm644 systemd/umbriel-switcher.service ~/.config/systemd/user/umbriel-switcher.service&#10;systemctl --user daemon-reload&#10;systemctl --user enable --now umbriel-switcher.service">Copy</button>
             </div>
             <pre>install -Dm644 systemd/umbriel-switcher.service \
@@ -883,12 +611,12 @@ systemctl --user daemon-reload
 systemctl --user enable --now umbriel-switcher.service</pre>
           </div>
 
-          <div class="recipe-card">
-            <div class="recipe-head">
-              <span>Recipe 4 · Umbriel Backdrop Blur</span>
+          <div class="code-card">
+            <div class="code-head">
+              <span>Umbriel Backdrop Blur</span>
               <button class="copy-btn" data-copy="[[layer_rule]]&#10;match.namespace = &quot;^umbriel-switcher$&quot;&#10;blur = true&#10;blur_ignore_alpha = 0.5&#10;dim_behind = 0.25">Copy</button>
             </div>
-            <pre><span class="c-muted"># Add to ~/.config/umbriel/config.toml</span>
+            <pre><span class="c-muted"># ~/.config/umbriel/config.toml</span>
 [[layer_rule]]
 match.namespace = "^umbriel-switcher$"
 blur = true
@@ -899,27 +627,25 @@ dim_behind = 0.25</pre>
       </div>
     </section>
 
-    <!-- Controls Menu Table -->
-    <section class="paper-section" id="controls">
+    <section class="controls-section" id="controls">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">At Your Grocer . . . Er, Keyboard</div>
-          <h2>Menu of Controls</h2>
-          <p>Tune hold delay, trigger key (<code>left_super</code>, <code>right_super</code>, <code>right_alt</code>), sort mode, and per-app keys in <code>~/.config/umbriel-switcher/config.toml</code>.</p>
+          <h2>Controls</h2>
+          <p>All timings, trigger keys (<code>left_super</code>, <code>right_super</code>, <code>right_alt</code>), sort order, and per-app overrides are configurable in <code>~/.config/umbriel-switcher/config.toml</code>.</p>
         </div>
 
-        <div class="menu-table">
+        <div class="table-card">
           <table>
             <thead>
               <tr>
-                <th>Keystroke</th>
-                <th>What It Does</th>
+                <th>Input</th>
+                <th>Behavior</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td>Hold <kbd>Super_L</kbd> (200 ms)</td>
-                <td>Open switcher HUD (fast chords like Cmd+C/V/Space stay untouched)</td>
+                <td>Open switcher HUD (fast chords like Cmd+C/V/Space cancel hold)</td>
               </tr>
               <tr>
                 <td>Tap, then hold <kbd>Super_L</kbd></td>
@@ -927,27 +653,27 @@ dim_behind = 0.25</pre>
               </tr>
               <tr>
                 <td><kbd>A</kbd>–<kbd>Z</kbd> / <kbd>0</kbd>–<kbd>9</kbd></td>
-                <td>Highlight matching app; press same letter again to cycle collisions</td>
+                <td>Highlight matching app; press again to cycle collisions</td>
               </tr>
               <tr>
                 <td>Release <kbd>Super_L</kbd></td>
-                <td>Focus selected window (or close cleanly if nothing selected)</td>
+                <td>Focus selected window (or close without switching if none selected)</td>
               </tr>
               <tr>
-                <td><kbd>Enter</kbd> / Click</td>
-                <td>Switch immediately and close HUD</td>
+                <td><kbd>Enter</kbd> / Left-click</td>
+                <td>Focus immediately and close HUD</td>
               </tr>
               <tr>
                 <td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td>
-                <td>Pass through to Umbriel if nothing selected yet; move selection once active</td>
+                <td>Pass through to Umbriel if nothing selected yet; navigate grid once active</td>
               </tr>
               <tr>
                 <td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td>
-                <td>Step through every open window</td>
+                <td>Step through all open windows</td>
               </tr>
               <tr>
                 <td><kbd>Esc</kbd> / <kbd>Backspace</kbd></td>
-                <td>Cancel HUD / clear active letter selection</td>
+                <td>Cancel HUD / clear current selection</td>
               </tr>
             </tbody>
           </table>
@@ -956,27 +682,13 @@ dim_behind = 0.25</pre>
     </section>
   </main>
 
-  <!-- SIGNATURE 1950s DUSTY-ROSE FOOTER STRIP + VAN CAMP'S-STYLE RUST CAN -->
-  <footer class="rose-footer">
+  <footer>
     <div class="container footer-inner">
-      <div class="footer-copy">
-        <div class="footer-show">Enjoy zero-latency window switching on Umbriel Wayland, every single day</div>
-        <div class="footer-brandline">
-          UMBRIEL-SWITCHER &nbsp;·&nbsp; TWO GREAT IDEAS IN ONE <em>that mean</em> QUICK SWITCHES <em>for you</em>
-        </div>
-        <div class="footer-links">
-          <a href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">GitHub Repo</a>
-          <a href="https://github.com/litenull/umbriel-switcher/blob/main/config.example.toml" target="_blank" rel="noopener">Example Config</a>
-          <a href="https://github.com/litenull/umbriel-switcher/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
-          <a href="https://github.com/noctalia-dev/umbriel" target="_blank" rel="noopener">Umbriel Compositor</a>
-        </div>
-      </div>
-
-      <div class="rust-can" aria-hidden="true">
-        <div class="rust-can-script">Pure Rust</div>
-        <div class="rust-can-sub">IMPROVED</div>
-        <div class="rust-can-big">FAST<br />&amp; LEAN</div>
-        <div class="rust-can-foot">PACKED WITH ZERO C DEPS</div>
+      <span class="footer-brand">umbriel-switcher · MIT License</span>
+      <div class="footer-links">
+        <a href="https://github.com/litenull/umbriel-switcher" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/litenull/umbriel-switcher/blob/main/config.example.toml" target="_blank" rel="noopener">Config Example</a>
+        <a href="https://github.com/noctalia-dev/umbriel" target="_blank" rel="noopener">Umbriel</a>
       </div>
     </div>
   </footer>
@@ -987,7 +699,7 @@ dim_behind = 0.25</pre>
         try {
           await navigator.clipboard.writeText(btn.dataset.copy);
           const prev = btn.textContent;
-          btn.textContent = "Copied!";
+          btn.textContent = "Copied";
           setTimeout(() => { btn.textContent = prev; }, 1400);
         } catch (_) {}
       });
