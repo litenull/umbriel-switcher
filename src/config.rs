@@ -27,6 +27,8 @@ pub enum TriggerKey {
     RightSuper,
     RightAlt,
     BothSuper,
+    /// Windows 11 laptop Copilot key (LeftMeta+LeftShift+F23) or RightSuper on external keyboards
+    Copilot,
 }
 
 impl Default for TriggerKey {
@@ -42,6 +44,7 @@ impl TriggerKey {
             "right_super" | "right-super" | "super_r" | "rcmd" => Some(Self::RightSuper),
             "right_alt" | "right-alt" | "alt_r" | "ralt" => Some(Self::RightAlt),
             "both_super" | "both-super" | "both" => Some(Self::BothSuper),
+            "copilot" | "f23" | "right_cmd" | "right-cmd" => Some(Self::Copilot),
             _ => None,
         }
     }

@@ -2,7 +2,7 @@ use cosmic_text::{
     Attrs, Buffer, Color as TextColor, Family, FontSystem, Metrics, Shaping, SwashCache, Weight,
     Wrap,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use tiny_skia::{
     Color, FillRule, FilterQuality, Mask, Paint, Path, PathBuilder, Pixmap, PixmapPaint, Rect,
     Stroke, Transform,
@@ -11,6 +11,27 @@ use tiny_skia::{
 use crate::config::Config;
 use crate::desktop::DesktopIndex;
 use crate::switcher::SwitcherState;
+
+/// A captured window preview thumbnail paired with a monotonic generation ID
+/// so `Renderer` can cache pre-scaled, rounded-corner card thumbnails safely.
+pub struct Thumbnail {
+    pub pixmap: Pixmap,
+    pub gen: u64,
+}
+
+impl Thumbnail {
+    pub fn new(pixmap: Pixmap, gen: u64) -> Self {
+        Self { pixmap, gen }
+    }
+}
+
+struct CachedRoundedThumb {
+    gen: u64,
+    tw: u32,
+    th: u32,
+    rad_bits: u32,
+    pixmap: Pixmap,
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct LogicalRect {
@@ -37,6 +58,8 @@ pub struct HudLayout {
 pub struct Renderer {
     font_system: FontSystem,
     swash_cache: SwashCache,
+    hud_pixmap: Option<Pixmap>,
+    rounded_thumb_cache: HashMap<String, CachedRoundedThumb>,
 }
 
 impl Renderer {
@@ -44,7 +67,18 @@ impl Renderer {
         Self {
             font_system: FontSystem::new(),
             swash_cache: SwashCache::new(),
+            hud_pixmap: None,
+            rounded_thumb_cache: HashMap::new(),
         }
+    }
+
+    pub fn retain_thumbnails(&mut self, alive: &HashSet<&str>) {
+        self.rounded_thumb_cache
+            .retain(|id, _| alive.contains(id.as_str()));
+    }
+
+    pub fn remove_thumbnail(&mut self, id: &str) {
+        self.rounded_thumb_cache.remove(id);
     }
 
     pub fn compute_layout(
@@ -129,20 +163,45 @@ impl Renderer {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn render(
         &mut self,
         state: &SwitcherState,
         layout: &HudLayout,
-        thumbnails: &HashMap<String, Pixmap>,
+        thumbnails: &HashMap<String, Thumbnail>,
         desktop: &mut DesktopIndex,
         hovered: Option<usize>,
         scale: i32,
         cfg: &Config,
     ) -> Pixmap {
+        self.render_reused(state, layout, thumbnails, desktop, hovered, scale, cfg)
+            .clone()
+    }
+
+    /// Render into an internal reusable `Pixmap` to avoid allocating and zero-faulting
+    /// a ~10-12 MB buffer on every frame.
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_reused(
+        &mut self,
+        state: &SwitcherState,
+        layout: &HudLayout,
+        thumbnails: &HashMap<String, Thumbnail>,
+        desktop: &mut DesktopIndex,
+        hovered: Option<usize>,
+        scale: i32,
+        cfg: &Config,
+    ) -> &Pixmap {
         let s = scale.max(1) as f32;
-        let pw = (layout.panel_w as f32 * s).round() as u32;
-        let ph = (layout.panel_h as f32 * s).round() as u32;
-        let mut pixmap = Pixmap::new(pw.max(1), ph.max(1)).expect("allocate HUD pixmap");
+        let pw = ((layout.panel_w as f32 * s).round() as u32).max(1);
+        let ph = ((layout.panel_h as f32 * s).round() as u32).max(1);
+
+        let mut pixmap = match self.hud_pixmap.take() {
+            Some(mut pm) if pm.width() == pw && pm.height() == ph => {
+                pm.data_mut().fill(0);
+                pm
+            }
+            _ => Pixmap::new(pw, ph).expect("allocate HUD pixmap"),
+        };
 
         let w = layout.panel_w as f32;
         let h = layout.panel_h as f32;
@@ -178,7 +237,8 @@ impl Renderer {
                 TextColor::rgba(160, 165, 178, 255),
                 false,
             );
-            return pixmap;
+            self.hud_pixmap = Some(pixmap);
+            return self.hud_pixmap.as_ref().unwrap();
         }
 
         // 4. Window cards
@@ -211,7 +271,8 @@ impl Renderer {
         // 5. Footer hint bar
         self.draw_footer(&mut pixmap, state, w, h, s);
 
-        pixmap
+        self.hud_pixmap = Some(pixmap);
+        self.hud_pixmap.as_ref().unwrap()
     }
 
     fn draw_header(&mut self, pixmap: &mut Pixmap, state: &SwitcherState, w: f32, s: f32) {
@@ -261,7 +322,7 @@ impl Renderer {
         };
 
         let font_sz = 11.5 * s;
-        let text_w_px = self.measure_text_width(&pill_text, font_sz, Weight::MEDIUM);
+        let (pill_buf, text_w_px) = self.shape_line(&pill_text, font_sz, Weight::MEDIUM, pill_fg);
         let pill_w = (text_w_px / s + 22.0).max(56.0);
         let pill_h = 22.0;
         let pill_x = w - 24.0 - pill_w;
@@ -273,17 +334,83 @@ impl Renderer {
         p.anti_alias = true;
         pixmap.fill_path(&pill_path, &p, FillRule::Winding, Transform::identity(), None);
 
-        self.draw_text(
+        self.blit_text_buffer(
             pixmap,
-            &pill_text,
+            &pill_buf,
             pill_x * s + (pill_w * s - text_w_px) * 0.5,
             (pill_y + 3.5) * s,
             pill_w * s,
-            font_sz,
-            Weight::MEDIUM,
-            pill_fg,
-            false,
         );
+    }
+
+    fn get_or_build_rounded_thumb(
+        &mut self,
+        win_id: &str,
+        thumb: &Thumbnail,
+        tw_u: u32,
+        th_u: u32,
+        thumb_rad: f32,
+    ) -> Option<&Pixmap> {
+        let rad_bits = thumb_rad.to_bits();
+        let needs_build = match self.rounded_thumb_cache.get(win_id) {
+            Some(c) => {
+                c.gen != thumb.gen || c.tw != tw_u || c.th != th_u || c.rad_bits != rad_bits
+            }
+            None => true,
+        };
+
+        if needs_build {
+            let mut card_pm = Pixmap::new(tw_u, th_u)?;
+            let local_path = rounded_rect_path(0.0, 0.0, tw_u as f32, th_u as f32, thumb_rad);
+
+            // Dark matte inside rounded corners
+            let mut matte = Paint::default();
+            matte.set_color(Color::from_rgba8(15, 16, 20, 255));
+            matte.anti_alias = true;
+            card_pm.fill_path(
+                &local_path,
+                &matte,
+                FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
+
+            // Tiny card-sized mask (only ~185 KB instead of 2.8 MB full-HUD mask), built ONCE per capture!
+            if let Some(mut mask) = Mask::new(tw_u, th_u) {
+                mask.fill_path(&local_path, FillRule::Winding, true, Transform::identity());
+                let sx = tw_u as f32 / thumb.pixmap.width().max(1) as f32;
+                let sy = th_u as f32 / thumb.pixmap.height().max(1) as f32;
+                let fit = sx.min(sy);
+                let draw_w = thumb.pixmap.width() as f32 * fit;
+                let draw_h = thumb.pixmap.height() as f32 * fit;
+                let dx = (tw_u as f32 - draw_w) * 0.5;
+                let dy = (th_u as f32 - draw_h) * 0.5;
+
+                let mut pp = PixmapPaint::default();
+                pp.quality = FilterQuality::Bilinear;
+                card_pm.draw_pixmap(
+                    0,
+                    0,
+                    thumb.pixmap.as_ref(),
+                    &pp,
+                    Transform::from_scale(fit, fit).post_translate(dx, dy),
+                    Some(&mask),
+                );
+            }
+
+            self.rounded_thumb_cache.insert(
+                win_id.to_string(),
+                CachedRoundedThumb {
+                    gen: thumb.gen,
+                    tw: tw_u,
+                    th: th_u,
+                    rad_bits,
+                    pixmap: card_pm,
+                },
+            );
+        }
+
+        self.rounded_thumb_cache.get(win_id).map(|c| &c.pixmap)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -292,7 +419,7 @@ impl Renderer {
         pixmap: &mut Pixmap,
         item: &crate::switcher::WindowItem,
         rect: LogicalRect,
-        thumb: Option<&Pixmap>,
+        thumb: Option<&Thumbnail>,
         desktop: &mut DesktopIndex,
         is_selected: bool,
         is_hovered: bool,
@@ -322,48 +449,38 @@ impl Renderer {
         });
         pixmap.fill_path(&card_path, &fill, FillRule::Winding, Transform::identity(), None);
 
-        // Thumbnail region (inside card with 6px padding)
+        // Thumbnail region (inside card with 6px padding, pixel-aligned for 1:1 cached blit)
         let inset = 6.0 * s;
         let footer_h = 50.0 * s;
-        let tx = cx + inset;
-        let ty = cy + inset;
-        let tw = (cw - inset * 2.0).max(16.0);
-        let th = (ch - footer_h - inset).max(32.0);
+        let tx = (cx + inset).round();
+        let ty = (cy + inset).round();
+        let tw = (cw - inset * 2.0).max(16.0).round();
+        let th = (ch - footer_h - inset).max(32.0).round();
         let thumb_rad = 8.0 * s;
-
-        // Thumbnail background matte
         let thumb_path = rounded_rect_path(tx, ty, tw, th, thumb_rad);
-        let mut matte = Paint::default();
-        matte.set_color(Color::from_rgba8(15, 16, 20, 255));
-        matte.anti_alias = true;
-        pixmap.fill_path(&thumb_path, &matte, FillRule::Winding, Transform::identity(), None);
 
-        // Draw captured live preview clipped to rounded rect, OR clean icon fallback
-        if let Some(t_pm) = thumb {
-            if let Some(mut mask) = Mask::new(pixmap.width(), pixmap.height()) {
-                mask.fill_path(&thumb_path, FillRule::Winding, true, Transform::identity());
-                // Aspect-fit thumbnail inside (tx, ty, tw, th) so nothing is cropped or stretched
-                let sx = tw / t_pm.width().max(1) as f32;
-                let sy = th / t_pm.height().max(1) as f32;
-                let fit = sx.min(sy);
-                let draw_w = t_pm.width() as f32 * fit;
-                let draw_h = t_pm.height() as f32 * fit;
-                let dx = tx + (tw - draw_w) * 0.5;
-                let dy = ty + (th - draw_h) * 0.5;
-
-                let mut pp = PixmapPaint::default();
-                pp.quality = FilterQuality::Bilinear;
+        // Draw cached pre-rounded thumbnail directly (zero mask, zero scaling on repeat frames!)
+        if let Some(t) = thumb {
+            if let Some(cached_pm) =
+                self.get_or_build_rounded_thumb(&item.id, t, tw as u32, th as u32, thumb_rad)
+            {
+                let pp = PixmapPaint::default();
                 pixmap.draw_pixmap(
-                    0,
-                    0,
-                    t_pm.as_ref(),
+                    tx as i32,
+                    ty as i32,
+                    cached_pm.as_ref(),
                     &pp,
-                    Transform::from_scale(fit, fit).post_translate(dx, dy),
-                    Some(&mask),
+                    Transform::identity(),
+                    None,
                 );
             }
         } else {
-            // Large centered app icon placeholder while capture arrives (or if unavailable)
+            // Thumbnail background matte + large centered app icon fallback
+            let mut matte = Paint::default();
+            matte.set_color(Color::from_rgba8(15, 16, 20, 255));
+            matte.anti_alias = true;
+            pixmap.fill_path(&thumb_path, &matte, FillRule::Winding, Transform::identity(), None);
+
             let big_icon_sz = (44.0 * s).round() as u32;
             if let Some(icon_pm) = desktop.resolve_icon(&item.app_id, big_icon_sz) {
                 let ix = (tx + (tw - big_icon_sz as f32) * 0.5).round() as i32;
@@ -393,7 +510,13 @@ impl Renderer {
             format!("{}", item.shortcut)
         };
         let badge_font = 13.0 * s;
-        let badge_text_w = self.measure_text_width(&badge_text, badge_font, Weight::BOLD);
+        let key_fg = if is_selected || letter_highlighted {
+            TextColor::rgba(11, 15, 24, 255)
+        } else {
+            TextColor::rgba(244, 246, 250, 255)
+        };
+        let (badge_buf, badge_text_w) =
+            self.shape_line(&badge_text, badge_font, Weight::BOLD, key_fg);
         let badge_w = (badge_text_w + 16.0 * s).max(26.0 * s);
         let bx = tx + 7.0 * s;
         let by = ty + 7.0 * s;
@@ -421,27 +544,23 @@ impl Renderer {
         bstroke.width = 1.0 * s;
         pixmap.stroke_path(&badge_path, &badge_rim, &bstroke, Transform::identity(), None);
 
-        let key_fg = if is_selected || letter_highlighted {
-            TextColor::rgba(11, 15, 24, 255)
-        } else {
-            TextColor::rgba(244, 246, 250, 255)
-        };
-        self.draw_text(
+        self.blit_text_buffer(
             pixmap,
-            &badge_text,
+            &badge_buf,
             bx + (badge_w - badge_text_w) * 0.5,
             by + 4.5 * s,
             badge_w,
-            badge_font,
-            Weight::BOLD,
-            key_fg,
-            false,
         );
 
         // Top-right workspace pill + active dot
         if cfg.show_workspace_badge && !item.workspace_label.is_empty() {
             let ws_font = 10.5 * s;
-            let ws_text_w = self.measure_text_width(&item.workspace_label, ws_font, Weight::SEMIBOLD);
+            let (ws_buf, ws_text_w) = self.shape_line(
+                &item.workspace_label,
+                ws_font,
+                Weight::SEMIBOLD,
+                TextColor::rgba(203, 213, 225, 240),
+            );
             let dot_space = if item.active { 12.0 * s } else { 0.0 };
             let ws_w = (ws_text_w + 14.0 * s + dot_space).max(26.0 * s);
             let ws_h = 20.0 * s;
@@ -469,17 +588,7 @@ impl Renderer {
             } else {
                 wx + (ws_w - ws_text_w) * 0.5
             };
-            self.draw_text(
-                pixmap,
-                &item.workspace_label,
-                text_x_ws,
-                wy + 3.0 * s,
-                ws_w,
-                ws_font,
-                Weight::SEMIBOLD,
-                TextColor::rgba(203, 213, 225, 240),
-                false,
-            );
+            self.blit_text_buffer(pixmap, &ws_buf, text_x_ws, wy + 3.0 * s, ws_w);
         }
 
         // Bottom metadata row: App Icon + App Name (with highlighted first char!) + Window Title
@@ -663,7 +772,14 @@ impl Renderer {
         self.blit_text_buffer(pixmap, &buf, x, y, max_w);
     }
 
-    fn measure_text_width(&mut self, text: &str, font_size: f32, weight: Weight) -> f32 {
+    /// Shape a single-line string once and return both the shaped buffer and its pixel width.
+    fn shape_line(
+        &mut self,
+        text: &str,
+        font_size: f32,
+        weight: Weight,
+        color: TextColor,
+    ) -> (Buffer, f32) {
         let mut buf = Buffer::new(
             &mut self.font_system,
             Metrics::new(font_size, font_size * 1.3),
@@ -671,12 +787,15 @@ impl Renderer {
         buf.set_wrap(&mut self.font_system, Wrap::None);
         let attrs = Attrs::new()
             .family(Family::Name("Inter"))
-            .weight(weight);
+            .weight(weight)
+            .color(color);
         buf.set_text(&mut self.font_system, text, attrs, Shaping::Advanced);
         buf.shape_until_scroll(&mut self.font_system, false);
-        buf.layout_runs()
+        let w = buf
+            .layout_runs()
             .map(|run| run.line_w)
-            .fold(0.0_f32, f32::max)
+            .fold(0.0_f32, f32::max);
+        (buf, w)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -792,12 +911,19 @@ fn rounded_rect_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> Path {
         .unwrap_or_else(|| PathBuilder::from_rect(Rect::from_xywh(x, y, w.max(1.0), h.max(1.0)).unwrap()))
 }
 
-/// Fast bilinear-ish box downscale of a Wayland XRGB8888/ARGB8888 (little-endian BGRX) buffer
+/// Fast 2x2 box downscale of a Wayland XRGB8888/ARGB8888 (little-endian BGRX) buffer
 /// into a premultiplied RGBA `tiny_skia::Pixmap` capped at `max_dim` on its longest edge.
-pub fn downscale_bgrx_to_pixmap(src: &[u8], src_w: u32, src_h: u32, stride: u32, max_dim: u32) -> Option<Pixmap> {
+pub fn downscale_bgrx_to_pixmap(
+    src: &[u8],
+    src_w: u32,
+    src_h: u32,
+    stride: u32,
+    max_dim: u32,
+) -> Option<Pixmap> {
     if src_w == 0 || src_h == 0 || (stride as usize) * (src_h as usize) > src.len() {
         return None;
     }
+
     let longest = src_w.max(src_h);
     let (dst_w, dst_h) = if longest > max_dim {
         let scale = max_dim as f32 / longest as f32;
@@ -812,46 +938,49 @@ pub fn downscale_bgrx_to_pixmap(src: &[u8], src_w: u32, src_h: u32, stride: u32,
     let mut pm = Pixmap::new(dst_w, dst_h)?;
     let dst = pm.data_mut();
     let stride = stride as usize;
+    let max_sx = src_w as usize - 1;
+    let max_sy = src_h as usize - 1;
 
-    // 2x2 supersampled box filter for crisp downscaled text/UI previews
+    // Precompute X byte-offset lookup tables once so the inner loop has zero float math
     let scale_x = src_w as f32 / dst_w as f32;
     let scale_y = src_h as f32 / dst_h as f32;
+    let sx0_lut: Vec<usize> = (0..dst_w)
+        .map(|dx| ((((dx as f32 + 0.25) * scale_x) as usize).min(max_sx)) * 4)
+        .collect();
+    let sx1_lut: Vec<usize> = (0..dst_w)
+        .map(|dx| ((((dx as f32 + 0.75) * scale_x) as usize).min(max_sx)) * 4)
+        .collect();
 
     for dy in 0..dst_h {
-        let sy0 = ((dy as f32 + 0.25) * scale_y) as usize;
-        let sy1 = (((dy as f32 + 0.75) * scale_y) as usize).min(src_h as usize - 1);
-        let row0 = sy0 * stride;
-        let row1 = sy1 * stride;
-        let dst_row = (dy * dst_w) as usize * 4;
+        let sy0 = (((dy as f32 + 0.25) * scale_y) as usize).min(max_sy);
+        let sy1 = (((dy as f32 + 0.75) * scale_y) as usize).min(max_sy);
+        let row0 = &src[sy0 * stride..(sy0 + 1) * stride];
+        let row1 = &src[sy1 * stride..(sy1 + 1) * stride];
+        let dst_row = &mut dst[(dy * dst_w) as usize * 4..((dy + 1) * dst_w) as usize * 4];
 
-        for dx in 0..dst_w {
-            let sx0 = (((dx as f32 + 0.25) * scale_x) as usize) * 4;
-            let sx1 = ((((dx as f32 + 0.75) * scale_x) as usize).min(src_w as usize - 1)) * 4;
+        for dx in 0..dst_w as usize {
+            let x0 = sx0_lut[dx];
+            let x1 = sx1_lut[dx];
 
-            let p00 = row0 + sx0;
-            let p10 = row0 + sx1;
-            let p01 = row1 + sx0;
-            let p11 = row1 + sx1;
-
-            let b = (src[p00] as u32 + src[p10] as u32 + src[p01] as u32 + src[p11] as u32 + 2) >> 2;
-            let g = (src[p00 + 1] as u32
-                + src[p10 + 1] as u32
-                + src[p01 + 1] as u32
-                + src[p11 + 1] as u32
+            let b = (row0[x0] as u32 + row0[x1] as u32 + row1[x0] as u32 + row1[x1] as u32 + 2) >> 2;
+            let g = (row0[x0 + 1] as u32
+                + row0[x1 + 1] as u32
+                + row1[x0 + 1] as u32
+                + row1[x1 + 1] as u32
                 + 2)
                 >> 2;
-            let r = (src[p00 + 2] as u32
-                + src[p10 + 2] as u32
-                + src[p01 + 2] as u32
-                + src[p11 + 2] as u32
+            let r = (row0[x0 + 2] as u32
+                + row0[x1 + 2] as u32
+                + row1[x0 + 2] as u32
+                + row1[x1 + 2] as u32
                 + 2)
                 >> 2;
 
-            let out = dst_row + (dx as usize) * 4;
-            dst[out] = r as u8;
-            dst[out + 1] = g as u8;
-            dst[out + 2] = b as u8;
-            dst[out + 3] = 255;
+            let out = dx * 4;
+            dst_row[out] = r as u8;
+            dst_row[out + 1] = g as u8;
+            dst_row[out + 2] = b as u8;
+            dst_row[out + 3] = 255;
         }
     }
 

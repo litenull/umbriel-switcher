@@ -1,10 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::Read;
 use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-use tiny_skia::Pixmap;
 use wayland_client::protocol::{
     wl_buffer, wl_compositor, wl_keyboard, wl_output, wl_pointer, wl_registry, wl_seat, wl_shm,
     wl_shm_pool, wl_surface,
@@ -29,7 +29,7 @@ use crate::config::Config;
 use crate::desktop::DesktopIndex;
 use crate::input::{InputMonitor, TriggerEvent};
 use crate::render::{
-    copy_pixmap_to_wl_argb8888, downscale_bgrx_to_pixmap, HudLayout, Renderer,
+    copy_pixmap_to_wl_argb8888, downscale_bgrx_to_pixmap, HudLayout, Renderer, Thumbnail,
 };
 use crate::switcher::SwitcherState;
 use crate::umbriel::{self, MruTracker};
@@ -45,6 +45,13 @@ const KEY_LEFT: u32 = 105;
 const KEY_RIGHT: u32 = 106;
 const KEY_DOWN: u32 = 108;
 const BTN_LEFT: u32 = 0x110;
+
+/// Cap simultaneous GPU->CPU window captures so the compositor stays silky smooth
+/// and responsive to keypresses while thumbnails stream in.
+const MAX_CONCURRENT_CAPTURES: usize = 2;
+
+/// Non-active windows captured more recently than this are reused immediately without re-capturing.
+const THUMB_FRESH_TTL: Duration = Duration::from_secs(2);
 
 struct ShmMem {
     fd: OwnedFd,
@@ -100,6 +107,22 @@ impl Drop for ShmMem {
     }
 }
 
+struct ShmSlot {
+    mem: ShmMem,
+    pool: wl_shm_pool::WlShmPool,
+    buffer: wl_buffer::WlBuffer,
+    width: i32,
+    height: i32,
+    busy: bool,
+}
+
+impl ShmSlot {
+    fn destroy_wayland_objs(&self) {
+        self.buffer.destroy();
+        self.pool.destroy();
+    }
+}
+
 struct OutputInfo {
     proxy: wl_output::WlOutput,
     name: String,
@@ -129,7 +152,7 @@ struct CaptureJob {
 }
 
 impl CaptureJob {
-    fn cleanup(&mut self) {
+    fn cleanup(&mut self) -> Option<ShmMem> {
         if let Some(f) = self.frame.take() {
             f.destroy();
         }
@@ -139,9 +162,10 @@ impl CaptureJob {
         if let Some(p) = self.pool.take() {
             p.destroy();
         }
-        self.mem.take();
+        let mem = self.mem.take();
         self.session.destroy();
         self.source.destroy();
+        mem
     }
 }
 
@@ -149,10 +173,8 @@ struct OverlaySurface {
     surface: wl_surface::WlSurface,
     layer_surface: zwlr_layer_surface_v1::ZwlrLayerSurfaceV1,
     inhibitor: Option<zwp_keyboard_shortcuts_inhibitor_v1::ZwpKeyboardShortcutsInhibitorV1>,
-    pool: Option<wl_shm_pool::WlShmPool>,
-    buffer: Option<wl_buffer::WlBuffer>,
-    mem: Option<ShmMem>,
     configured: bool,
+    first_frame_done: bool,
     scale: i32,
     layout: HudLayout,
     dirty: bool,
@@ -163,19 +185,13 @@ impl OverlaySurface {
         if let Some(inh) = self.inhibitor.take() {
             inh.destroy();
         }
-        if let Some(b) = self.buffer.take() {
-            b.destroy();
-        }
-        if let Some(p) = self.pool.take() {
-            p.destroy();
-        }
-        self.mem.take();
         self.layer_surface.destroy();
         self.surface.destroy();
     }
 }
 
 pub struct AppState {
+    conn: Connection,
     cfg: Config,
     desktop: DesktopIndex,
     renderer: Renderer,
@@ -198,9 +214,18 @@ pub struct AppState {
 
     outputs: Vec<OutputInfo>,
     toplevels: HashMap<wayland_client::backend::ObjectId, ForeignToplevel>,
+
+    // Reusable double-buffered SHM slots for the HUD surface (persisted across opens!)
+    hud_shm_slots: Vec<ShmSlot>,
+
+    // Staggered live capture state + reusable capture SHM pool
+    pending_captures: VecDeque<String>,
     capture_jobs: HashMap<wayland_client::backend::ObjectId, CaptureJob>,
     frame_to_session: HashMap<wayland_client::backend::ObjectId, wayland_client::backend::ObjectId>,
-    thumbnails: HashMap<String, Pixmap>,
+    capture_shm_pool: Vec<ShmMem>,
+    thumbnails: HashMap<String, Thumbnail>,
+    thumb_times: HashMap<String, Instant>,
+    next_thumb_gen: u64,
 
     // Keymap: evdev keycode -> lowercase ASCII char
     keymap: HashMap<u32, char>,
@@ -222,8 +247,9 @@ pub struct AppState {
 }
 
 impl AppState {
-    fn new(cfg: Config, once_mode: bool) -> Self {
+    fn new(conn: Connection, cfg: Config, once_mode: bool) -> Self {
         Self {
+            conn,
             cfg,
             desktop: DesktopIndex::load(),
             renderer: Renderer::new(),
@@ -240,9 +266,14 @@ impl AppState {
             capture_mgr: None,
             outputs: Vec::new(),
             toplevels: HashMap::new(),
+            hud_shm_slots: Vec::with_capacity(2),
+            pending_captures: VecDeque::new(),
             capture_jobs: HashMap::new(),
             frame_to_session: HashMap::new(),
+            capture_shm_pool: Vec::with_capacity(MAX_CONCURRENT_CAPTURES),
             thumbnails: HashMap::new(),
+            thumb_times: HashMap::new(),
+            next_thumb_gen: 1,
             keymap: default_qwerty_map(),
             shift_pressed: false,
             pointer_x: -1.0,
@@ -253,6 +284,35 @@ impl AppState {
             submap_entered: false,
             once_mode,
             should_exit: false,
+        }
+    }
+
+    fn acquire_capture_mem(&mut self, byte_size: usize) -> Option<ShmMem> {
+        if let Some(pos) = self
+            .capture_shm_pool
+            .iter()
+            .position(|m| m.size >= byte_size)
+        {
+            return Some(self.capture_shm_pool.swap_remove(pos));
+        }
+        ShmMem::new("umbriel-switcher-cap", byte_size)
+    }
+
+    fn return_capture_mem(&mut self, mem: Option<ShmMem>) {
+        let Some(mem) = mem else {
+            return;
+        };
+        if self.capture_shm_pool.len() < MAX_CONCURRENT_CAPTURES {
+            self.capture_shm_pool.push(mem);
+        } else if let Some((min_idx, min_mem)) = self
+            .capture_shm_pool
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, m)| m.size)
+        {
+            if mem.size > min_mem.size {
+                self.capture_shm_pool[min_idx] = mem;
+            }
         }
     }
 
@@ -267,25 +327,16 @@ impl AppState {
             return;
         };
 
-        let suppress_binds = self.cfg.suppress_compositor_binds;
-        let submap_name = self.cfg.submap_name.clone();
-        let (windows_res, workspaces, umb_outputs) = std::thread::scope(|s| {
-            let hw = s.spawn(umbriel::fetch_windows);
-            let hws = s.spawn(umbriel::fetch_workspaces);
-            let ho = s.spawn(umbriel::fetch_outputs);
-            if suppress_binds {
-                s.spawn(|| umbriel::enter_submap(&submap_name));
-            }
-            (
-                hw.join().unwrap_or_else(|_| Err("fetch_windows panicked".into())),
-                hws.join().ok().and_then(Result::ok).unwrap_or_default(),
-                ho.join().ok().and_then(Result::ok).unwrap_or_default(),
-            )
-        });
-        if suppress_binds {
+        // 1. Enter submap FIRST over the direct Unix socket (~0.15ms) so rapid
+        //    Copilot+<letter> chords are immediately protected from compositor binds.
+        if self.cfg.suppress_compositor_binds {
+            umbriel::enter_submap(&self.cfg.submap_name);
             self.submap_entered = true;
         }
-        let windows = match windows_res {
+
+        // 2. Fetch windows/workspaces/outputs directly over $UMBRIEL_SOCKET (~0.45ms total,
+        //    zero subprocess forks, zero thread-spawn overhead).
+        let windows = match umbriel::fetch_windows() {
             Ok(w) => w,
             Err(e) => {
                 if self.submap_entered {
@@ -296,6 +347,8 @@ impl AppState {
                 return;
             }
         };
+        let workspaces = umbriel::fetch_workspaces().unwrap_or_default();
+        let umb_outputs = umbriel::fetch_outputs().unwrap_or_default();
 
         // Determine active output name, scale, and usable area
         let active_out_name = windows
@@ -382,30 +435,54 @@ impl AppState {
         };
 
         surface.commit();
+        // Flush immediately so the compositor configures & grants keyboard focus right away!
+        let _ = self.conn.flush();
 
         // Prune stale cached thumbnails for closed windows
-        let alive: std::collections::HashSet<&str> =
-            switcher.items.iter().map(|w| w.id.as_str()).collect();
+        let alive: HashSet<&str> = switcher.items.iter().map(|w| w.id.as_str()).collect();
         self.thumbnails.retain(|id, _| alive.contains(id.as_str()));
+        self.thumb_times.retain(|id, _| alive.contains(id.as_str()));
+        self.renderer.retain_thumbnails(&alive);
 
-        let window_ids: Vec<String> = switcher.items.iter().map(|w| w.id.clone()).collect();
+        // Build prioritized capture queue (deferred until Frame 1 is painted and flushed!).
+        let now = Instant::now();
+        let mut missing = Vec::new();
+        let mut active_win = Vec::new();
+        let mut stale = Vec::new();
+        for item in &switcher.items {
+            if !self.thumbnails.contains_key(&item.id) {
+                missing.push(item.id.clone());
+            } else if item.active {
+                active_win.push(item.id.clone());
+            } else {
+                let fresh = self
+                    .thumb_times
+                    .get(&item.id)
+                    .map(|t| now.saturating_duration_since(*t) < THUMB_FRESH_TTL)
+                    .unwrap_or(false);
+                if !fresh {
+                    stale.push(item.id.clone());
+                }
+            }
+        }
+        self.cancel_all_captures();
+        self.pending_captures.clear();
+        self.pending_captures.extend(missing);
+        self.pending_captures.extend(active_win);
+        self.pending_captures.extend(stale);
+
         self.hovered_card = None;
         self.switcher = Some(switcher);
         self.overlay = Some(OverlaySurface {
             surface,
             layer_surface,
             inhibitor,
-            pool: None,
-            buffer: None,
-            mem: None,
             configured: false,
+            first_frame_done: false,
             scale,
             layout,
             dirty: true,
         });
-
-        // Kick off parallel live window captures right away
-        self.start_captures(&window_ids, qh);
     }
 
     fn hide_overlay(&mut self, commit_selection: bool) {
@@ -418,10 +495,13 @@ impl AppState {
             None
         };
 
+        self.pending_captures.clear();
         self.cancel_all_captures();
 
         if let Some(ov) = self.overlay.take() {
             ov.destroy();
+            // Flush destruction immediately so the HUD vanishes without waiting for IPC
+            let _ = self.conn.flush();
         }
         self.switcher = None;
         self.hovered_card = None;
@@ -442,7 +522,58 @@ impl AppState {
         }
     }
 
-    fn start_captures(&mut self, window_ids: &[String], qh: &QueueHandle<Self>) {
+    fn pump_captures(&mut self, qh: &QueueHandle<Self>) {
+        // Never compete with Frame 1 presentation
+        let ready_for_captures = self
+            .overlay
+            .as_ref()
+            .map(|o| o.first_frame_done)
+            .unwrap_or(false);
+        if !ready_for_captures {
+            return;
+        }
+        let (Some(src_mgr), Some(cap_mgr)) =
+            (self.capture_src_mgr.as_ref(), self.capture_mgr.as_ref())
+        else {
+            self.pending_captures.clear();
+            return;
+        };
+
+        while self.capture_jobs.len() < MAX_CONCURRENT_CAPTURES {
+            let Some(win_id) = self.pending_captures.pop_front() else {
+                break;
+            };
+            let Some(tl) = self.toplevels.values().find(|t| t.identifier == win_id) else {
+                continue;
+            };
+            let source = src_mgr.create_source(&tl.handle, qh, ());
+            let session = cap_mgr.create_session(
+                &source,
+                ext_image_copy_capture_manager_v1::Options::empty(),
+                qh,
+                (),
+            );
+            let sess_id = session.id();
+            self.capture_jobs.insert(
+                sess_id,
+                CaptureJob {
+                    window_id: win_id,
+                    source,
+                    session,
+                    frame: None,
+                    pool: None,
+                    buffer: None,
+                    mem: None,
+                    width: 0,
+                    height: 0,
+                    shm_formats: Vec::new(),
+                },
+            );
+        }
+    }
+
+    /// Launch captures for all window IDs immediately (used by offline `--dump-preview`).
+    fn start_captures_all(&mut self, window_ids: &[String], qh: &QueueHandle<Self>) {
         self.cancel_all_captures();
         let (Some(src_mgr), Some(cap_mgr)) =
             (self.capture_src_mgr.as_ref(), self.capture_mgr.as_ref())
@@ -482,62 +613,114 @@ impl AppState {
 
     fn cancel_all_captures(&mut self) {
         self.frame_to_session.clear();
-        for (_, mut job) in self.capture_jobs.drain() {
-            job.cleanup();
+        let drained: Vec<CaptureJob> = self.capture_jobs.drain().map(|(_, j)| j).collect();
+        for mut job in drained {
+            let mem = job.cleanup();
+            self.return_capture_mem(mem);
         }
     }
 
+    fn acquire_hud_slot(
+        &mut self,
+        pw: i32,
+        ph: i32,
+        stride: i32,
+        byte_size: usize,
+        qh: &QueueHandle<Self>,
+    ) -> Option<usize> {
+        let shm = self.shm.as_ref()?;
+
+        // 1. Ideal fast path: free slot with exact dimensions (0 syscalls, 0 page faults!)
+        if let Some(idx) = self
+            .hud_shm_slots
+            .iter()
+            .position(|s| !s.busy && s.width == pw && s.height == ph)
+        {
+            return Some(idx);
+        }
+
+        // 2. Reuse a free slot whose dimensions changed (keep backing memfd if large enough!)
+        if let Some(idx) = self.hud_shm_slots.iter().position(|s| !s.busy) {
+            let slot = &mut self.hud_shm_slots[idx];
+            slot.destroy_wayland_objs();
+            if slot.mem.size < byte_size {
+                let new_mem = ShmMem::new("umbriel-switcher-hud", byte_size)?;
+                slot.mem = new_mem;
+            }
+            let pool = shm.create_pool(slot.mem.fd.as_fd(), slot.mem.size as i32, qh, ());
+            let buffer = pool.create_buffer(0, pw, ph, stride, wl_shm::Format::Argb8888, qh, ());
+            slot.pool = pool;
+            slot.buffer = buffer;
+            slot.width = pw;
+            slot.height = ph;
+            return Some(idx);
+        }
+
+        // 3. Allocate a new slot (double-buffering: up to 2-3 slots)
+        let mem = ShmMem::new("umbriel-switcher-hud", byte_size)?;
+        let pool = shm.create_pool(mem.fd.as_fd(), byte_size as i32, qh, ());
+        let buffer = pool.create_buffer(0, pw, ph, stride, wl_shm::Format::Argb8888, qh, ());
+        self.hud_shm_slots.push(ShmSlot {
+            mem,
+            pool,
+            buffer,
+            width: pw,
+            height: ph,
+            busy: false,
+        });
+        Some(self.hud_shm_slots.len() - 1)
+    }
+
     fn render_if_dirty(&mut self, qh: &QueueHandle<Self>) {
-        let Some(ov) = self.overlay.as_mut() else {
-            return;
+        let (configured, dirty, scale, layout) = match self.overlay.as_ref() {
+            Some(ov) => (ov.configured, ov.dirty, ov.scale, ov.layout.clone()),
+            None => return,
         };
-        if !ov.configured || !ov.dirty {
+        if !configured || !dirty {
             return;
         }
-        let Some(shm) = self.shm.as_ref() else {
+        if self.shm.is_none() || self.switcher.is_none() {
             return;
-        };
-        let Some(switcher) = self.switcher.as_ref() else {
-            return;
-        };
+        }
 
-        let pixmap = self.renderer.render(
-            switcher,
-            &ov.layout,
-            &self.thumbnails,
-            &mut self.desktop,
-            self.hovered_card,
-            ov.scale,
-            &self.cfg,
-        );
-
-        let pw = pixmap.width() as i32;
-        let ph = pixmap.height() as i32;
+        let s = scale.max(1) as f32;
+        let pw = ((layout.panel_w as f32 * s).round() as i32).max(1);
+        let ph = ((layout.panel_h as f32 * s).round() as i32).max(1);
         let stride = pw * 4;
         let byte_size = (stride * ph) as usize;
 
-        // Allocate a fresh SHM buffer so the compositor never reads a buffer mid-write
-        let Some(mut mem) = ShmMem::new("umbriel-switcher-hud", byte_size) else {
+        let Some(slot_idx) = self.acquire_hud_slot(pw, ph, stride, byte_size, qh) else {
             return;
         };
-        copy_pixmap_to_wl_argb8888(&pixmap, mem.as_mut_slice());
 
-        let pool = shm.create_pool(mem.fd.as_fd(), byte_size as i32, qh, ());
-        let buffer = pool.create_buffer(0, pw, ph, stride, wl_shm::Format::Argb8888, qh, ());
-
-        ov.surface.set_buffer_scale(ov.scale);
-        ov.surface.attach(Some(&buffer), 0, 0);
-        ov.surface.damage_buffer(0, 0, pw, ph);
-        ov.surface.commit();
-
-        if let Some(old_buf) = ov.buffer.replace(buffer) {
-            old_buf.destroy();
+        // Render once into reusable HUD pixmap (zero heap alloc + zero full-HUD masks)
+        // and swizzle straight into the persistent SHM slot.
+        {
+            let switcher = self.switcher.as_ref().unwrap();
+            let pixmap = self.renderer.render_reused(
+                switcher,
+                &layout,
+                &self.thumbnails,
+                &mut self.desktop,
+                self.hovered_card,
+                scale,
+                &self.cfg,
+            );
+            copy_pixmap_to_wl_argb8888(pixmap, &mut self.hud_shm_slots[slot_idx].mem.as_mut_slice()[..byte_size]);
         }
-        if let Some(old_pool) = ov.pool.replace(pool) {
-            old_pool.destroy();
+
+        self.hud_shm_slots[slot_idx].busy = true;
+        if let Some(ov) = self.overlay.as_mut() {
+            ov.surface.set_buffer_scale(scale);
+            ov.surface
+                .attach(Some(&self.hud_shm_slots[slot_idx].buffer), 0, 0);
+            ov.surface.damage_buffer(0, 0, pw, ph);
+            ov.surface.commit();
+            ov.dirty = false;
+            ov.first_frame_done = true;
         }
-        ov.mem = Some(mem);
-        ov.dirty = false;
+        // Flush immediately so Frame 1 (or keypress highlight) hits the compositor right away!
+        let _ = self.conn.flush();
     }
 
     fn handle_key(&mut self, keycode: u32) {
@@ -648,7 +831,7 @@ pub fn run_daemon(
     let mut event_queue: EventQueue<AppState> = conn.new_event_queue();
     let qh = event_queue.handle();
 
-    let mut state = AppState::new(cfg.clone(), once_mode);
+    let mut state = AppState::new(conn.clone(), cfg.clone(), once_mode);
     display.get_registry(&qh, ());
     event_queue
         .roundtrip(&mut state)
@@ -722,12 +905,14 @@ pub fn run_daemon(
         }
 
         state.render_if_dirty(&qh);
+        state.pump_captures(&qh);
 
         event_queue
             .dispatch_pending(&mut state)
             .map_err(|e| format!("Wayland dispatch error: {e}"))?;
 
         state.render_if_dirty(&qh);
+        state.pump_captures(&qh);
 
         if let Err(e) = event_queue.flush() {
             return Err(format!("Wayland flush error: {e}"));
@@ -771,14 +956,18 @@ pub fn run_daemon(
 }
 
 /// Capture live thumbnails of all open Umbriel windows and render a preview PNG to `output_path`.
-pub fn dump_preview_png(cfg: Config, output_path: &std::path::Path, select_char: Option<char>) -> Result<(), String> {
+pub fn dump_preview_png(
+    cfg: Config,
+    output_path: &std::path::Path,
+    select_char: Option<char>,
+) -> Result<(), String> {
     let conn = Connection::connect_to_env()
         .map_err(|e| format!("failed to connect to Wayland display: {e}"))?;
     let display = conn.display();
     let mut event_queue: EventQueue<AppState> = conn.new_event_queue();
     let qh = event_queue.handle();
 
-    let mut state = AppState::new(cfg.clone(), true);
+    let mut state = AppState::new(conn.clone(), cfg.clone(), true);
     display.get_registry(&qh, ());
     event_queue
         .roundtrip(&mut state)
@@ -801,10 +990,10 @@ pub fn dump_preview_png(cfg: Config, output_path: &std::path::Path, select_char:
     }
 
     let ids: Vec<String> = switcher.items.iter().map(|w| w.id.clone()).collect();
-    state.start_captures(&ids, &qh);
+    state.start_captures_all(&ids, &qh);
 
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1200);
-    while !state.capture_jobs.is_empty() && std::time::Instant::now() < deadline {
+    let deadline = Instant::now() + Duration::from_millis(1200);
+    while !state.capture_jobs.is_empty() && Instant::now() < deadline {
         event_queue.flush().ok();
         if let Some(guard) = event_queue.prepare_read() {
             let mut pfd = libc::pollfd {
@@ -849,6 +1038,27 @@ pub fn dump_preview_png(cfg: Config, output_path: &std::path::Path, select_char:
 }
 
 // ---------- Wayland Dispatch implementations ----------
+
+impl Dispatch<wl_buffer::WlBuffer, ()> for AppState {
+    fn event(
+        state: &mut Self,
+        buffer: &wl_buffer::WlBuffer,
+        event: wl_buffer::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if matches!(event, wl_buffer::Event::Release) {
+            let bid = buffer.id();
+            for slot in &mut state.hud_shm_slots {
+                if slot.buffer.id() == bid {
+                    slot.busy = false;
+                    break;
+                }
+            }
+        }
+    }
+}
 
 impl Dispatch<wl_registry::WlRegistry, ()> for AppState {
     fn event(
@@ -1175,6 +1385,8 @@ impl Dispatch<ext_foreign_toplevel_handle_v1::ExtForeignToplevelHandleV1, ()> fo
             ext_foreign_toplevel_handle_v1::Event::Closed => {
                 if let Some(t) = state.toplevels.remove(&oid) {
                     state.thumbnails.remove(&t.identifier);
+                    state.thumb_times.remove(&t.identifier);
+                    state.renderer.remove_thumbnail(&t.identifier);
                     t.handle.destroy();
                 }
             }
@@ -1208,41 +1420,57 @@ impl Dispatch<ext_image_copy_capture_session_v1::ExtImageCopyCaptureSessionV1, (
                 }
             }
             ext_image_copy_capture_session_v1::Event::Done => {
+                if state.shm.is_none() {
+                    return;
+                }
+                let (width, height, fmt) = match state.capture_jobs.get(&sid) {
+                    Some(job) => {
+                        if job.frame.is_some() || job.width == 0 || job.height == 0 {
+                            return;
+                        }
+                        let fmt = job.shm_formats.iter().copied().find(|f| {
+                            matches!(f, wl_shm::Format::Xrgb8888 | wl_shm::Format::Argb8888)
+                        });
+                        match fmt {
+                            Some(f) => (job.width, job.height, f),
+                            None => {
+                                if let Some(mut j) = state.capture_jobs.remove(&sid) {
+                                    let mem = j.cleanup();
+                                    state.return_capture_mem(mem);
+                                }
+                                state.pump_captures(qh);
+                                return;
+                            }
+                        }
+                    }
+                    None => return,
+                };
+
+                let stride = width * 4;
+                let byte_size = (stride as usize) * (height as usize);
+                let Some(mem) = state.acquire_capture_mem(byte_size) else {
+                    if let Some(mut j) = state.capture_jobs.remove(&sid) {
+                        let m = j.cleanup();
+                        state.return_capture_mem(m);
+                    }
+                    state.pump_captures(qh);
+                    return;
+                };
+
                 let Some(shm) = state.shm.as_ref() else {
+                    state.return_capture_mem(Some(mem));
                     return;
                 };
                 let Some(job) = state.capture_jobs.get_mut(&sid) else {
-                    return;
-                };
-                if job.frame.is_some() || job.width == 0 || job.height == 0 {
-                    return;
-                }
-                let fmt = job
-                    .shm_formats
-                    .iter()
-                    .copied()
-                    .find(|f| matches!(f, wl_shm::Format::Xrgb8888 | wl_shm::Format::Argb8888));
-                let Some(fmt) = fmt else {
-                    if let Some(mut j) = state.capture_jobs.remove(&sid) {
-                        j.cleanup();
-                    }
+                    state.return_capture_mem(Some(mem));
                     return;
                 };
 
-                let stride = job.width * 4;
-                let byte_size = (stride as usize) * (job.height as usize);
-                let Some(mem) = ShmMem::new("umbriel-switcher-cap", byte_size) else {
-                    if let Some(mut j) = state.capture_jobs.remove(&sid) {
-                        j.cleanup();
-                    }
-                    return;
-                };
-
-                let pool = shm.create_pool(mem.fd.as_fd(), byte_size as i32, qh, ());
+                let pool = shm.create_pool(mem.fd.as_fd(), mem.size as i32, qh, ());
                 let buffer = pool.create_buffer(
                     0,
-                    job.width as i32,
-                    job.height as i32,
+                    width as i32,
+                    height as i32,
                     stride as i32,
                     fmt,
                     qh,
@@ -1250,7 +1478,7 @@ impl Dispatch<ext_image_copy_capture_session_v1::ExtImageCopyCaptureSessionV1, (
                 );
                 let frame = job.session.create_frame(qh, ());
                 frame.attach_buffer(&buffer);
-                frame.damage_buffer(0, 0, job.width as i32, job.height as i32);
+                frame.damage_buffer(0, 0, width as i32, height as i32);
                 frame.capture();
 
                 let fid = frame.id();
@@ -1265,8 +1493,10 @@ impl Dispatch<ext_image_copy_capture_session_v1::ExtImageCopyCaptureSessionV1, (
                     if let Some(f) = &job.frame {
                         state.frame_to_session.remove(&f.id());
                     }
-                    job.cleanup();
+                    let mem = job.cleanup();
+                    state.return_capture_mem(mem);
                 }
+                state.pump_captures(qh);
             }
             _ => {}
         }
@@ -1280,7 +1510,7 @@ impl Dispatch<ext_image_copy_capture_frame_v1::ExtImageCopyCaptureFrameV1, ()> f
         event: ext_image_copy_capture_frame_v1::Event,
         _: &(),
         _: &Connection,
-        _: &QueueHandle<Self>,
+        qh: &QueueHandle<Self>,
     ) {
         let fid = frame.id();
         match event {
@@ -1295,21 +1525,32 @@ impl Dispatch<ext_image_copy_capture_frame_v1::ExtImageCopyCaptureFrameV1, ()> f
                                 job.width * 4,
                                 560,
                             ) {
-                                state.thumbnails.insert(job.window_id.clone(), thumb);
+                                let gen = state.next_thumb_gen;
+                                state.next_thumb_gen = state.next_thumb_gen.wrapping_add(1);
+                                state
+                                    .thumbnails
+                                    .insert(job.window_id.clone(), Thumbnail::new(thumb, gen));
+                                state
+                                    .thumb_times
+                                    .insert(job.window_id.clone(), Instant::now());
                                 if let Some(ov) = state.overlay.as_mut() {
                                     ov.dirty = true;
                                 }
                             }
                         }
-                        job.cleanup();
+                        let mem = job.cleanup();
+                        state.return_capture_mem(mem);
                     }
+                    state.pump_captures(qh);
                 }
             }
             ext_image_copy_capture_frame_v1::Event::Failed { .. } => {
                 if let Some(sid) = state.frame_to_session.remove(&fid) {
                     if let Some(mut job) = state.capture_jobs.remove(&sid) {
-                        job.cleanup();
+                        let mem = job.cleanup();
+                        state.return_capture_mem(mem);
                     }
+                    state.pump_captures(qh);
                 }
             }
             _ => {}
@@ -1322,7 +1563,6 @@ wayland_client::delegate_noop!(AppState: ignore wl_compositor::WlCompositor);
 wayland_client::delegate_noop!(AppState: ignore wl_surface::WlSurface);
 wayland_client::delegate_noop!(AppState: ignore wl_shm::WlShm);
 wayland_client::delegate_noop!(AppState: ignore wl_shm_pool::WlShmPool);
-wayland_client::delegate_noop!(AppState: ignore wl_buffer::WlBuffer);
 wayland_client::delegate_noop!(AppState: ignore zwlr_layer_shell_v1::ZwlrLayerShellV1);
 wayland_client::delegate_noop!(AppState: ignore ext_foreign_toplevel_image_capture_source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1);
 wayland_client::delegate_noop!(AppState: ignore ext_image_capture_source_v1::ExtImageCaptureSourceV1);

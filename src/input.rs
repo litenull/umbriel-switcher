@@ -15,6 +15,7 @@ const EV_REL: u16 = 0x02;
 const KEY_LEFTMETA: u16 = 125;
 const KEY_RIGHTMETA: u16 = 126;
 const KEY_RIGHTALT: u16 = 100;
+const KEY_F23: u16 = 193;
 
 const REL_WHEEL: u16 = 0x08;
 const REL_HWHEEL: u16 = 0x06;
@@ -112,7 +113,8 @@ impl HoldMachine {
                                         .unwrap_or(false);
                                 self.last_clean_tap = None;
 
-                                if is_double_tap {
+                                let instant = self.hold_delay.is_zero() || is_double_tap;
+                                if instant {
                                     self.phase = HoldPhase::Active {
                                         trigger_code: ev.code,
                                     };
@@ -287,6 +289,7 @@ fn is_trigger_code(trigger: TriggerKey, code: u16) -> bool {
         TriggerKey::RightSuper => code == KEY_RIGHTMETA,
         TriggerKey::RightAlt => code == KEY_RIGHTALT,
         TriggerKey::BothSuper => code == KEY_LEFTMETA || code == KEY_RIGHTMETA,
+        TriggerKey::Copilot => code == KEY_F23 || code == KEY_RIGHTMETA,
     }
 }
 
@@ -317,7 +320,8 @@ fn monitor_loop(
     let ev_size = std::mem::size_of::<InputEvent>();
 
     loop {
-        if last_rescan.elapsed() >= Duration::from_secs(3) && matches!(machine.phase, HoldPhase::Idle)
+        if last_rescan.elapsed() >= Duration::from_secs(15)
+            && matches!(machine.phase, HoldPhase::Idle)
         {
             devices = open_input_devices();
             last_rescan = Instant::now();
@@ -580,6 +584,62 @@ mod tests {
         assert_eq!(
             m.poll_timer(t0 + Duration::from_millis(390)),
             Some(TriggerEvent::Show)
+        );
+    }
+
+    #[test]
+    fn copilot_chord_triggers_and_releases_cleanly() {
+        let mut m = HoldMachine::new(
+            TriggerKey::Copilot,
+            Duration::from_millis(0),
+            Duration::from_millis(0),
+        );
+        let t0 = Instant::now();
+        // Hardware Copilot macro sends LeftMeta + LeftShift + F23
+        assert_eq!(m.on_event(key_ev(KEY_LEFTMETA, 1), true, t0), None);
+        assert_eq!(m.on_event(key_ev(42, 1), true, t0), None);
+        assert_eq!(m.on_event(key_ev(KEY_F23, 1), true, t0), Some(TriggerEvent::Show));
+        // Letter press while held does not cancel
+        assert_eq!(
+            m.on_event(key_ev(31, 1), true, t0 + Duration::from_millis(40)),
+            None
+        );
+        // Release emits Release on F23 up
+        assert_eq!(
+            m.on_event(key_ev(KEY_F23, 0), true, t0 + Duration::from_millis(120)),
+            Some(TriggerEvent::Release)
+        );
+        assert_eq!(m.on_event(key_ev(42, 0), true, t0 + Duration::from_millis(121)), None);
+        assert_eq!(
+            m.on_event(key_ev(KEY_LEFTMETA, 0), true, t0 + Duration::from_millis(122)),
+            None
+        );
+    }
+
+    #[test]
+    fn zero_delay_right_super_triggers_immediately() {
+        let mut m = HoldMachine::new(
+            TriggerKey::RightSuper,
+            Duration::from_millis(0),
+            Duration::from_millis(0),
+        );
+        let t0 = Instant::now();
+        // Left Super is ignored
+        assert_eq!(m.on_event(key_ev(KEY_LEFTMETA, 1), true, t0), None);
+        // Right Super opens immediately on key down
+        assert_eq!(
+            m.on_event(key_ev(KEY_RIGHTMETA, 1), true, t0 + Duration::from_millis(10)),
+            Some(TriggerEvent::Show)
+        );
+        // Pressing another key does not cancel Active
+        assert_eq!(
+            m.on_event(key_ev(31, 1), true, t0 + Duration::from_millis(20)),
+            None
+        );
+        // Release emits Release
+        assert_eq!(
+            m.on_event(key_ev(KEY_RIGHTMETA, 0), true, t0 + Duration::from_millis(50)),
+            Some(TriggerEvent::Release)
         );
     }
 

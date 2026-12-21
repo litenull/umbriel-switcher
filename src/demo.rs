@@ -13,7 +13,7 @@ use tiny_skia::{
 
 use crate::config::Config;
 use crate::desktop::DesktopIndex;
-use crate::render::Renderer;
+use crate::render::{Renderer, Thumbnail};
 use crate::switcher::{SwitcherState, WindowItem};
 
 const CANVAS_W: u32 = 1280;
@@ -121,14 +121,14 @@ pub fn render_demo_frames(out_dir: &Path) -> Result<(), String> {
     let apps = build_dummy_apps(&mut tp);
 
     let mut desktop = DesktopIndex::load();
-    let mut thumbs: HashMap<String, Pixmap> = HashMap::new();
+    let mut thumbs: HashMap<String, Thumbnail> = HashMap::new();
     for app in &apps {
         // Inject crisp custom dummy icons at 26px (scale 1) and 52px (scale 2)
         desktop.inject_icon(app.app_id, 26, build_app_icon(app.shortcut, app.accent, 26));
         desktop.inject_icon(app.app_id, 52, build_app_icon(app.shortcut, app.accent, 52));
         // Downscaled live preview thumbnail for the HUD
         let thumb = downscale_pixmap(&app.window_pixmap, 560);
-        thumbs.insert(app.id.to_string(), thumb);
+        thumbs.insert(app.id.to_string(), Thumbnail::new(thumb, 1));
     }
 
     let mut renderer = Renderer::new();

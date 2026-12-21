@@ -12,7 +12,7 @@ double_tap_window_ms = 280
 # window has been selected yet dismisses the HUD and runs Umbriel's native arrow movement.
 arrow_passthrough_when_unselected = true
 
-# Trigger modifier key: "left_super", "right_super", "right_alt", or "both_super"
+# Trigger modifier key: "left_super", "right_super", "right_alt", "both_super", or "copilot"
 trigger_key = "left_super"
 
 # Card ordering: "app" (alphabetical by app name), "workspace", or "mru"
