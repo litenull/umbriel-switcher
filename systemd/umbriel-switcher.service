@@ -1,5 +1,5 @@
 [Unit]
-Description=rcmd-style hold-CMD visual window switcher for Umbriel
+Description=Instant Right-Super visual window switcher for Umbriel
 PartOf=graphical-session.target
 After=graphical-session.target
 

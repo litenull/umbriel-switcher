@@ -1,19 +1,23 @@
 # umbriel-switcher configuration (~/.config/umbriel-switcher/config.toml)
 
-# Hold duration (ms) before showing the HUD when holding the trigger modifier.
-# Quick chords (e.g. Cmd+C, Cmd+V, Cmd+Space, Cmd+Arrow, Cmd+Wheel) cancel the hold timer.
-hold_delay_ms = 200
+# Trigger modifier key: "right_super" (default), "left_super", "right_alt", or "both_super"
+# "right_super" opens instantly on the right-side Super key (including laptops where
+# the right-side key emits Super+Shift+F23), leaving Left Super shortcuts untouched.
+trigger_key = "right_super"
 
-# Max gap (ms) between a clean solo CMD tap and a second CMD press to open instantly (0ms).
-# Set to 0 to disable tap-then-hold instant open.
-double_tap_window_ms = 280
+# Hold duration (ms) before showing the HUD when holding the trigger key.
+# Defaults to 0 ms for instant switching on a dedicated right-side key.
+# If you switch trigger_key to "left_super", set e.g. hold_delay_ms = 200 and
+# double_tap_window_ms = 280 so normal Super+<key> chords stay untouched.
+hold_delay_ms = 0
+
+# Max gap (ms) between a clean solo tap and a second press to open instantly (0ms)
+# when hold_delay_ms > 0. Set to 0 to disable.
+double_tap_window_ms = 0
 
 # When true, pressing any Arrow key (or Shift+Arrow) while the HUD is open and no
 # window has been selected yet dismisses the HUD and runs Umbriel's native arrow movement.
 arrow_passthrough_when_unselected = true
-
-# Trigger modifier key: "left_super", "right_super", "right_alt", "both_super", or "copilot"
-trigger_key = "left_super"
 
 # Card ordering: "app" (alphabetical by app name), "workspace", or "mru"
 sort_mode = "app"

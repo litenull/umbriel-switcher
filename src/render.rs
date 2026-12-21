@@ -222,7 +222,7 @@ impl Renderer {
         pixmap.stroke_path(&panel_path, &border_paint, &stroke, Transform::identity(), None);
 
         // 2. Header bar
-        self.draw_header(&mut pixmap, state, w, s);
+        self.draw_header(&mut pixmap, state, w, s, cfg);
 
         // 3. Empty state
         if state.items.is_empty() {
@@ -269,16 +269,23 @@ impl Renderer {
         }
 
         // 5. Footer hint bar
-        self.draw_footer(&mut pixmap, state, w, h, s);
+        self.draw_footer(&mut pixmap, state, w, h, s, cfg);
 
         self.hud_pixmap = Some(pixmap);
         self.hud_pixmap.as_ref().unwrap()
     }
 
-    fn draw_header(&mut self, pixmap: &mut Pixmap, state: &SwitcherState, w: f32, s: f32) {
+    fn draw_header(
+        &mut self,
+        pixmap: &mut Pixmap,
+        state: &SwitcherState,
+        w: f32,
+        s: f32,
+        _cfg: &Config,
+    ) {
         self.draw_text(
             pixmap,
-            "⌘  Window Switcher",
+            "Window Switcher",
             24.0 * s,
             13.0 * s,
             260.0 * s,
@@ -701,15 +708,21 @@ impl Renderer {
         w: f32,
         h: f32,
         s: f32,
+        cfg: &Config,
     ) {
+        let key_lbl = cfg.trigger_key.release_label();
         let hint = if state.selected.is_some() {
-            "Release ⌘ to switch  ·  Press same letter to cycle  ·  Enter to confirm  ·  Esc to cancel"
+            format!(
+                "Release {key_lbl} to switch  ·  Press same letter to cycle  ·  Enter to confirm  ·  Esc to cancel"
+            )
         } else {
-            "Type first letter to jump  ·  Press again to cycle  ·  Click or Arrows to select  ·  Release ⌘ to close"
+            format!(
+                "Type first letter to jump  ·  Press again to cycle  ·  Click or Arrows to select  ·  Release {key_lbl} to close"
+            )
         };
         self.draw_text(
             pixmap,
-            hint,
+            &hint,
             24.0 * s,
             (h - 24.0) * s,
             (w - 48.0) * s,

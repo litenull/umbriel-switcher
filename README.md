@@ -1,26 +1,24 @@
 # umbriel-switcher
 
-An **rcmd-style hold-CMD visual window switcher** with live window previews for the [Umbriel](https://github.com/noctalia-dev/umbriel) Wayland compositor.
+An **rcmd-style visual window switcher** with live window previews for the [Umbriel](https://github.com/noctalia-dev/umbriel) Wayland compositor.
 
 **[Website & Interactive Demo →](https://litenull.github.io/umbriel-switcher/)**
 
 ![umbriel-switcher demo](./demo.gif)
 
-Hold your `Super` (`⌘`) key to summon a HiDPI overlay showing live previews of every open window across all workspaces, then tap the **first letter of an app's name** to jump straight to it — or press the same letter again to cycle through matching windows.
+Hold your **Right Super** key for an instant (`0 ms`) HiDPI overlay showing live previews of every open window across all workspaces, then tap the **first letter of an app's name** to jump straight to it — or press the same letter again to cycle through matching windows.
 
 ---
 
 ## Features
 
-- **rcmd-style first-letter switching:** Type `S` for Slack, press `S` again to cycle to Spotify (`S · 1/2` → `S · 2/2`), type `C` for Code — release `⌘` to switch.
-- **Hold or tap-then-hold:**
-  - **Hold `Super_L` (`200 ms`)** opens the switcher without interfering with fast chords (`Cmd+C`, `Cmd+V`, `Cmd+Space`, `Cmd+Tab`, `Cmd+Wheel`, `Cmd+Click`).
-  - **Tap + Hold `Super_L`** opens **instantly (`0 ms`)** when you don't want to wait.
-  - **Arrow pass-through:** Pressing an Arrow (or `Shift+Arrow`) while the HUD is open and nothing is selected dismisses the HUD and passes the movement straight through to Umbriel.
-- **Live window previews across all workspaces:** Captures off-workspace and active windows via Wayland `ext-image-copy-capture` + `ext-foreign-toplevel-list`, with an in-memory thumbnail cache for instant pop-in and live async refresh.
+- **Instant `0 ms` right-side trigger:** Uses your **Right Super** key (`Super_R`, including laptops where the right-side key emits `Super+Shift+F23`) so the switcher opens immediately with zero overlap against your Left Super compositor shortcuts.
+- **rcmd-style first-letter switching:** Type `S` for Slack, press `S` again to cycle to Spotify (`S · 1/2` → `S · 2/2`), type `C` for Code — release Right Super to switch.
+- **Direct socket IPC & low-latency rendering:** Talks straight to `$UMBRIEL_SOCKET` (<1 ms), reuses double-buffered Wayland SHM pools and pre-rounded thumbnail caches, and presents Frame 1 before refreshing live captures.
+- **Live window previews across all workspaces:** Captures off-workspace and active windows via Wayland `ext-image-copy-capture` + `ext-foreign-toplevel-list`, with an in-memory thumbnail cache for instant pop-in and staggered async refresh.
+- **Optional Left Super / Right Alt modes:** Prefer `left_super` or `right_alt`? Configure `hold_delay_ms` (e.g. `200`), `double_tap_window_ms` for instant tap-then-hold, and arrow pass-through so normal chords stay untouched.
 - **Safe shortcut suppression:** Temporarily enters an empty Umbriel submap and binds `zwp_keyboard_shortcuts_inhibit_manager_v1` while open so global `Mod+<letter>` binds never fire accidentally. Always cleans up on hide, `SIGINT`, `SIGTERM`, or panic.
 - **Native, lightweight, zero C dependencies:** Pure Rust (`wayland-client`, `tiny-skia`, `cosmic-text`, `resvg`, `png`). HiDPI-aware (`wl_output` scale), XKB layout-aware, `keyd`-aware, and handles USB keyboard/mouse hotplug automatically.
-- **Smart app names & icons:** Resolves human-readable app names and SVG/PNG icons from Freedesktop `.desktop` entries and icon themes, with reverse-DNS cleanup and per-app overrides.
 
 ---
 
@@ -28,10 +26,9 @@ Hold your `Super` (`⌘`) key to summon a HiDPI overlay showing live previews of
 
 | Action | Behavior |
 | --- | --- |
-| **Hold `Super_L`** (`200 ms`) | Open switcher HUD |
-| **Tap, then hold `Super_L`** | Open switcher HUD instantly (`0 ms`) |
+| **Hold `Right Super`** | Open switcher HUD instantly (`0 ms`) |
 | **`A`–`Z` / `0`–`9`** | Highlight matching app; press same key again to cycle collisions |
-| **Release `Super_L`** | Focus selected window (or close without switching if none selected) |
+| **Release `Right Super`** | Focus selected window (or close without switching if none selected) |
 | **`Enter`** or **Left-click card** | Focus immediately and close |
 | **`Tab` / `Shift+Tab`** | Step through all windows |
 | **Arrow keys** | Pass through to Umbriel if nothing selected yet; navigate grid once a card is selected |
@@ -42,8 +39,8 @@ Hold your `Super` (`⌘`) key to summon a HiDPI overlay showing live previews of
 
 ## Requirements
 
-- **Compositor:** [Umbriel](https://github.com/noctalia-dev/umbriel) (1.0+) with `umbriel` CLI in `PATH`
-- **Input permissions:** Your user must be in the `input` group so `umbriel-switcher` can observe modifier hold/release events from `/dev/input/event*`:
+- **Compositor:** [Umbriel](https://github.com/noctalia-dev/umbriel) (1.0+)
+- **Input permissions:** Your user must be in the `input` group so `umbriel-switcher` can observe modifier press/release events from `/dev/input/event*`:
 
 ```bash
 sudo usermod -aG input "$USER"
@@ -104,19 +101,17 @@ dim_behind = 0.25
 Copy [`config.example.toml`](./config.example.toml) to `~/.config/umbriel-switcher/config.toml`:
 
 ```toml
-# Hold duration (ms) before showing the HUD when holding the trigger modifier.
-hold_delay_ms = 200
+# Trigger modifier key: "right_super" (default), "left_super", "right_alt", or "both_super"
+trigger_key = "right_super"
 
-# Max gap (ms) between a clean solo CMD tap and a second press to open instantly (0ms).
-# Set to 0 to disable tap-then-hold instant open.
-double_tap_window_ms = 280
+# Hold duration (ms) before showing the HUD (0 ms = instant).
+# If using "left_super", set e.g. hold_delay_ms = 200 and double_tap_window_ms = 280.
+hold_delay_ms = 0
+double_tap_window_ms = 0
 
 # Pressing Arrow / Shift+Arrow while no card is selected dismisses the HUD and runs
 # Umbriel's native arrow focus/move action.
 arrow_passthrough_when_unselected = true
-
-# Trigger modifier key: "left_super", "right_super", "right_alt", or "both_super"
-trigger_key = "left_super"
 
 # Card ordering: "app" (alphabetical by app name), "workspace", or "mru"
 sort_mode = "app"
@@ -150,8 +145,8 @@ umbriel-switcher
 
 # Override config options from CLI
 umbriel-switcher --config ~/.config/umbriel-switcher/config.toml \
-                 --hold-ms 200 \
-                 --key left_super \
+                 --key right_super \
+                 --hold-ms 0 \
                  --sort app
 
 # Open once immediately (useful for testing or binding to a custom shortcut)
@@ -169,8 +164,8 @@ gifski --fps 20 --width 1080 --quality 92 -o demo.gif /tmp/demo-frames/frame_*.p
 
 ## Troubleshooting
 
-- **HUD doesn't open when holding CMD:** Verify your user is in the `input` group (`id`) and check daemon logs (`journalctl --user -u umbriel-switcher -f`). When `keyd` is running, `umbriel-switcher` automatically watches `keyd virtual keyboard`.
-- **Want zero overlap with `Super_L` chords?** Set `trigger_key = "right_super"` or `trigger_key = "right_alt"` in `config.toml` for classic macOS `rcmd` ergonomics, and lower `hold_delay_ms` (e.g. `50`).
+- **HUD doesn't open when holding the trigger key:** Verify your user is in the `input` group (`id`) and check daemon logs (`journalctl --user -u umbriel-switcher -f`). When `keyd` is running, `umbriel-switcher` automatically watches `keyd virtual keyboard`.
+- **No Right Super key on your keyboard?** Set `trigger_key = "right_alt"` (with `hold_delay_ms = 0`) or `trigger_key = "left_super"` (with `hold_delay_ms = 200` and `double_tap_window_ms = 280` for tap-then-hold).
 - **Stuck submap after a hard `SIGKILL`:** Run `umbriel msg submap reset`. Normal exit, `SIGINT`, `SIGTERM`, and panics reset it automatically.
 
 ---

@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>umbriel-switcher — Hold ⌘. Type a letter.</title>
-  <meta name="description" content="rcmd-style hold-CMD visual window switcher with live Wayland previews, first-letter jumping & cycling, and zero C dependencies for the Umbriel compositor." />
+  <title>umbriel-switcher — Hold Right Super. Type a letter.</title>
+  <meta name="description" content="Instant 0 ms Right-Super visual window switcher with live Wayland previews, first-letter jumping & cycling, and zero C dependencies for the Umbriel compositor." />
   <meta name="theme-color" content="#e2ded4" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="umbriel-switcher — Hold ⌘. Type a letter." />
-  <meta property="og:description" content="rcmd-style visual window switcher with live Wayland previews for the Umbriel compositor. Pure Rust, zero C dependencies." />
+  <meta property="og:title" content="umbriel-switcher — Hold Right Super. Type a letter." />
+  <meta property="og:description" content="Instant Right-Super visual window switcher with live Wayland previews for the Umbriel compositor. Pure Rust, zero C dependencies." />
   <meta property="og:url" content="https://litenull.github.io/umbriel-switcher/" />
   <meta property="og:image" content="https://raw.githubusercontent.com/litenull/umbriel-switcher/main/demo.gif" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -193,7 +193,7 @@
 
     h1 {
       font-family: var(--poster);
-      font-size: clamp(2.7rem, 6vw, 4.35rem);
+      font-size: clamp(2.45rem, 5.2vw, 3.85rem);
       font-weight: 700;
       color: var(--ink-deep);
       line-height: 1.05;
@@ -825,7 +825,7 @@
           </div>
 
           <div class="hero-title-wrap">
-            <h1>Hold <span class="accent-cmd">⌘</span>. Type a letter.</h1>
+            <h1>Hold <span class="accent-cmd">Right Super</span>. Type a letter.</h1>
           </div>
 
           <svg class="hand-underline" viewBox="0 0 360 14" aria-hidden="true">
@@ -833,9 +833,9 @@
           </svg>
 
           <p class="hero-sub">
-            An rcmd-style visual window switcher with live Wayland previews for the
+            An instant 0 ms visual window switcher with live Wayland previews for the
             <a href="https://github.com/noctalia-dev/umbriel" target="_blank" rel="noopener">Umbriel</a>
-            compositor. Hold Super to see every window across workspaces, then tap a letter to jump.
+            compositor. Hold your right-side Super key to see every window across workspaces, then tap a letter to jump.
           </p>
 
           <div class="cta-row">
@@ -882,7 +882,7 @@
                   <img
                     src="demo.gif"
                     onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/litenull/umbriel-switcher/main/demo.gif';"
-                    alt="umbriel-switcher animated demo showing hold-CMD live previews and cycling Slack and Spotify with the S key"
+                    alt="umbriel-switcher animated demo showing instant live previews and cycling Slack and Spotify with the S key"
                   />
                   <div class="tv-crt-overlay" aria-hidden="true"></div>
                 </div>
@@ -935,9 +935,9 @@
 
           <div class="features-grid">
             <div class="feature-card">
-              <div class="feature-icon">⌘</div>
-              <h3>Hold or Tap-Then-Hold</h3>
-              <p>Hold <code>Super</code> (200 ms) so fast chords and arrow keys stay untouched — or tap and hold for an instant 0 ms open.</p>
+              <div class="feature-icon">⚡</div>
+              <h3>Instant 0 ms Trigger</h3>
+              <p>Hold <code>Right Super</code> to open immediately with zero delay and zero conflict with your left-side compositor shortcuts.</p>
             </div>
             <div class="feature-card">
               <div class="feature-icon">S</div>
@@ -947,7 +947,7 @@
             <div class="feature-card">
               <div class="feature-icon">▣</div>
               <h3>Live Native Previews</h3>
-              <p>Real Wayland window thumbnails in a pure-Rust, ~18 MB HiDPI overlay with zero C dependencies.</p>
+              <p>Real Wayland window thumbnails over direct Umbriel IPC in a pure-Rust, ~18 MB HiDPI overlay with zero C dependencies.</p>
             </div>
           </div>
         </div>
@@ -1021,7 +1021,7 @@ dim_behind = 0.25</pre>
           <div class="section-head">
             <div class="section-kicker">Reference</div>
             <h2>Controls</h2>
-            <p>Customize hold delay, trigger key (<code>left_super</code>, <code>right_super</code>, <code>right_alt</code>), sort order, and per-app keys in <code>~/.config/umbriel-switcher/config.toml</code>.</p>
+            <p>Customize trigger key (<code>right_super</code>, <code>left_super</code>, <code>right_alt</code>), optional hold delay, sort order, and per-app keys in <code>~/.config/umbriel-switcher/config.toml</code>.</p>
           </div>
 
           <div class="table-card">
@@ -1034,19 +1034,15 @@ dim_behind = 0.25</pre>
               </thead>
               <tbody>
                 <tr>
-                  <td>Hold <kbd>Super_L</kbd> (200 ms)</td>
-                  <td>Open switcher HUD (fast chords like Cmd+C/V/Space stay untouched)</td>
-                </tr>
-                <tr>
-                  <td>Tap, then hold <kbd>Super_L</kbd></td>
-                  <td>Open switcher HUD instantly (0 ms)</td>
+                  <td>Hold <kbd>Right Super</kbd></td>
+                  <td>Open switcher HUD instantly (0 ms) with zero conflict against left-side shortcuts</td>
                 </tr>
                 <tr>
                   <td><kbd>A</kbd>–<kbd>Z</kbd> / <kbd>0</kbd>–<kbd>9</kbd></td>
                   <td>Highlight matching app; press same letter again to cycle collisions</td>
                 </tr>
                 <tr>
-                  <td>Release <kbd>Super_L</kbd></td>
+                  <td>Release <kbd>Right Super</kbd></td>
                   <td>Focus selected window (or close cleanly if nothing selected)</td>
                 </tr>
                 <tr>

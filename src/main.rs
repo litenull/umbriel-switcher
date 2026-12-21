@@ -18,7 +18,7 @@ use config::{Config, SortMode, TriggerKey};
 #[command(
     name = "umbriel-switcher",
     version,
-    about = "rcmd-style hold-CMD visual window switcher with live previews for Umbriel"
+    about = "Instant Right-Super rcmd-style visual window switcher with live previews for Umbriel"
 )]
 struct Cli {
     /// Path to config.toml (defaults to ~/.config/umbriel-switcher/config.toml)
@@ -29,7 +29,7 @@ struct Cli {
     #[arg(long)]
     hold_ms: Option<u64>,
 
-    /// Trigger modifier key: left_super, right_super, right_alt, both_super
+    /// Trigger key: right_super (default), left_super, right_alt, both_super
     #[arg(long)]
     key: Option<String>,
 
@@ -37,7 +37,7 @@ struct Cli {
     #[arg(long)]
     sort: Option<String>,
 
-    /// Open the HUD once immediately (without waiting for CMD hold), switch/cancel, and exit
+    /// Open the HUD once immediately (without waiting for the trigger key), switch/cancel, and exit
     #[arg(long)]
     once: bool,
 
@@ -87,7 +87,7 @@ fn main() {
         match TriggerKey::from_cli(key_str) {
             Some(k) => cfg.trigger_key = k,
             None => {
-                eprintln!("umbriel-switcher: unknown --key '{key_str}' (use left_super, right_super, right_alt, both_super)");
+                eprintln!("umbriel-switcher: unknown --key '{key_str}' (use right_super, left_super, right_alt, both_super)");
                 std::process::exit(2);
             }
         }

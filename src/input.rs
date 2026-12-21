@@ -286,10 +286,9 @@ fn emit(tx: &Sender<TriggerEvent>, wake_fd: RawFd, ev: TriggerEvent) {
 fn is_trigger_code(trigger: TriggerKey, code: u16) -> bool {
     match trigger {
         TriggerKey::LeftSuper => code == KEY_LEFTMETA,
-        TriggerKey::RightSuper => code == KEY_RIGHTMETA,
+        TriggerKey::RightSuper => code == KEY_RIGHTMETA || code == KEY_F23,
         TriggerKey::RightAlt => code == KEY_RIGHTALT,
-        TriggerKey::BothSuper => code == KEY_LEFTMETA || code == KEY_RIGHTMETA,
-        TriggerKey::Copilot => code == KEY_F23 || code == KEY_RIGHTMETA,
+        TriggerKey::BothSuper => code == KEY_LEFTMETA || code == KEY_RIGHTMETA || code == KEY_F23,
     }
 }
 
@@ -588,14 +587,14 @@ mod tests {
     }
 
     #[test]
-    fn copilot_chord_triggers_and_releases_cleanly() {
+    fn right_super_f23_chord_triggers_and_releases_cleanly() {
         let mut m = HoldMachine::new(
-            TriggerKey::Copilot,
+            TriggerKey::RightSuper,
             Duration::from_millis(0),
             Duration::from_millis(0),
         );
         let t0 = Instant::now();
-        // Hardware Copilot macro sends LeftMeta + LeftShift + F23
+        // Laptop right-side Super hardware chord sends LeftMeta + LeftShift + F23
         assert_eq!(m.on_event(key_ev(KEY_LEFTMETA, 1), true, t0), None);
         assert_eq!(m.on_event(key_ev(42, 1), true, t0), None);
         assert_eq!(m.on_event(key_ev(KEY_F23, 1), true, t0), Some(TriggerEvent::Show));

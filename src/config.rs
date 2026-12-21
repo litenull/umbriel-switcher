@@ -23,29 +23,38 @@ impl Default for SortMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TriggerKey {
-    LeftSuper,
+    /// Right-side Super key (matches both `Super_R` and hardware `Super+Shift+F23` keys)
+    #[serde(alias = "copilot")]
     RightSuper,
+    LeftSuper,
     RightAlt,
     BothSuper,
-    /// Windows 11 laptop Copilot key (LeftMeta+LeftShift+F23) or RightSuper on external keyboards
-    Copilot,
 }
 
 impl Default for TriggerKey {
     fn default() -> Self {
-        TriggerKey::LeftSuper
+        TriggerKey::RightSuper
     }
 }
 
 impl TriggerKey {
     pub fn from_cli(s: &str) -> Option<Self> {
         match s.to_ascii_lowercase().as_str() {
+            "right_super" | "right-super" | "super_r" | "rcmd" | "right_cmd" | "right-cmd"
+            | "copilot" | "f23" => Some(Self::RightSuper),
             "left_super" | "left-super" | "super_l" | "lcmd" | "cmd" => Some(Self::LeftSuper),
-            "right_super" | "right-super" | "super_r" | "rcmd" => Some(Self::RightSuper),
             "right_alt" | "right-alt" | "alt_r" | "ralt" => Some(Self::RightAlt),
             "both_super" | "both-super" | "both" => Some(Self::BothSuper),
-            "copilot" | "f23" | "right_cmd" | "right-cmd" => Some(Self::Copilot),
             _ => None,
+        }
+    }
+
+    pub fn release_label(self) -> &'static str {
+        match self {
+            Self::RightSuper => "Right Super",
+            Self::LeftSuper => "Left Super",
+            Self::RightAlt => "Right Alt",
+            Self::BothSuper => "Super",
         }
     }
 }
@@ -82,10 +91,10 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            hold_delay_ms: 200,
-            double_tap_window_ms: 280,
+            hold_delay_ms: 0,
+            double_tap_window_ms: 0,
             arrow_passthrough_when_unselected: true,
-            trigger_key: TriggerKey::LeftSuper,
+            trigger_key: TriggerKey::RightSuper,
             sort_mode: SortMode::App,
             max_columns: 4,
             show_workspace_badge: true,
